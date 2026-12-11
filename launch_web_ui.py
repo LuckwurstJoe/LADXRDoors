@@ -53,6 +53,7 @@ class LADXRHandler(http.server.SimpleHTTPRequestHandler):
     def send_file_response(self, filename):
         self.send_response(200)
         self.send_header('Content-type', mimetypes.guess_type(filename))
+        self.send_header('Cache-Control', 'no-store')  # immer die aktuellen Python-Dateien ausliefern
         self.end_headers()
         with open(filename, 'rb') as f:
             self.wfile.write(f.read())
@@ -63,8 +64,9 @@ class LADXRHandler(http.server.SimpleHTTPRequestHandler):
             with tempfile.TemporaryDirectory() as dirname:
                 src = BASE_DIR
                 dest = os.path.join(dirname, 'ladxr.tar.gz')
-                with tarfile.open(dest, 'w:gz') as tar:
-                    tar.add(src, arcname='')
+                # Nur den Code einpacken, nie work/, ROMs oder Spielstände (siehe build_web.py)
+                import build_web
+                build_web.make_tar(dest)
 
                 self.send_file_response(dest)
                 return

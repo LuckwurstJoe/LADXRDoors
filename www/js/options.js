@@ -297,6 +297,32 @@ var options =
   "default": false
  },
  {
+  "key": "doorshuffle",
+  "category": "Entrances",
+  "short_key": "J",
+  "label": "Door shuffle",
+  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Full] Rooms of dungeons 1 to 6 are spread across these six dungeons; entrance and boss stay. A room runs under the dungeon it ends up in (keys, map, music). Dungeons 7, 8 and the Color Dungeon act as Basic.",
+  "aesthetic": false,
+  "default": "none",
+  "options": [
+   {
+    "key": "none",
+    "short": "",
+    "label": "None"
+   },
+   {
+    "key": "basic",
+    "short": "b",
+    "label": "Basic"
+   },
+   {
+    "key": "full",
+    "short": "f",
+    "label": "Full"
+   }
+  ]
+ },
+ {
   "key": "entranceshuffle",
   "category": "Entrances",
   "short_key": "E",
@@ -803,72 +829,7 @@ var options =
     "key": "dungeondive",
     "short": "D",
     "label": "Dungeon dive"
-   },
-   {
-    "key": "nodungeons",
-    "short": "N",
-    "label": "No dungeons"
-   },
-   {
-    "key": "dungeonchain",
-    "short": "C",
-    "label": "Dungeon chain"
-   },
-   {
-    "key": "random",
-    "short": "R",
-    "label": "Randomized"
-   },
-   {
-    "key": "alttp",
-    "short": "A",
-    "label": "ALttP"
    }
-  ]
- },
- {
-  "key": "dungeonchainlength",
-  "category": "Special",
-  "short_key": "d",
-  "label": "Chain length",
-  "description": "Amount of dungeons in the dungeon chain.",
-  "aesthetic": false,
-  "default": "5",
-  "options": [
-   {
-    "key": "3",
-    "short": "3",
-    "label": "3 Dungeons"
-   },
-   {
-    "key": "4",
-    "short": "4",
-    "label": "4 Dungeons"
-   },
-   {
-    "key": "5",
-    "short": "5",
-    "label": "5 Dungeons"
-   },
-   {
-    "key": "6",
-    "short": "6",
-    "label": "6 Dungeons"
-   },
-   {
-    "key": "7",
-    "short": "7",
-    "label": "7 Dungeons"
-   },
-   {
-    "key": "8",
-    "short": "8",
-    "label": "8 Dungeons"
-   }
-  ],
-  "visible_if": [
-   "overworld",
-   "dungeonchain"
   ]
  },
  {

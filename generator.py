@@ -38,6 +38,7 @@ import patches.weapons
 import patches.health
 import patches.heartPiece
 import patches.droppedKey
+import patches.doorShuffle
 import patches.goldenLeaf
 import patches.songs
 import patches.bowwow
@@ -117,6 +118,11 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     if settings.witch:
         patches.witch.updateWitch(rom)
     patches.softlock.fixAll(rom)
+    if logic.world_setup.door_layouts:
+        patches.doorShuffle.apply(rom, logic.world_setup.door_layouts)
+        for nr, lay in sorted(logic.world_setup.door_layouts.items()):
+            print(f"Door shuffle D{nr}:")
+            print(lay.text())
     if not settings.rooster:
         patches.maptweaks.tweakMap(rom)
         patches.maptweaks.tweakBirdKeyRoom(rom)
@@ -305,7 +311,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.core.warpHome(rom, settings.overworld == "dungeonchain" or settings.entranceshuffle in ("chaos", "insane", "madness"))  # Needs to be done after setting the start location.
     patches.titleScreen.setRomInfo(rom, binascii.hexlify(seed).decode("ascii").upper(), settings)
     patches.endscreen.updateEndScreen(rom)
-    patches.aesthetics.updateSpriteData(rom)
+    import doorshuffle.full
+    patches.aesthetics.updateSpriteData(rom, doorshuffle.full.sprite_room_alias(logic.world_setup.door_layouts))
     if args.doubletrouble:
         patches.enemies.doubleTrouble(rom)
     for pymod in pymods:

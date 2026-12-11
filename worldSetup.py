@@ -47,6 +47,7 @@ class WorldSetup:
         self.multichest = RUPEES_20
         self.map = None  # Randomly generated map data
         self.dungeon_chain = None
+        self.door_layouts = {}  # Door shuffle: Dungeon-Nummer -> DoorLayout
         self.inside_to_outside = True
         self.keep_two_way = True
         self.one_on_one = True
@@ -184,7 +185,10 @@ class WorldSetup:
             main = rnd.choice(mains)
 
             if self.inside_to_outside:
-                if island.endswith(":inside") != main.endswith(":inside"):
+                same_side = island.endswith(":inside") == main.endswith(":inside")
+                # Tauschen (zwei Richtungen) braucht dieselbe Seite; Einfügen (main -> island) die andere Seite,
+                # sonst führt ein Innen-Eingang zu einem Innen-Eingang (Regel verletzt, Abbruch)
+                if same_side != (self.one_on_one and self.keep_two_way):
                     continue
 
             if not self.one_on_one:
@@ -199,12 +203,11 @@ class WorldSetup:
         self._checkEntranceRules()
 
     def _checkEntranceRules(self):
+        # Verstoß: als Error melden, dann würfelt main.py neu (statt Abbruch)
         if self.inside_to_outside:
             for k, v in self.entrance_mapping.items():
-                if k.endswith(":inside"):
-                    assert not v.endswith(":inside"), f"inside-to-outside rule violated: {k}->{v}"
-                else:
-                    assert v.endswith(":inside"), f"inside-to-outside rule violated: {k}->{v}"
+                if k.endswith(":inside") == v.endswith(":inside"):
+                    raise Error(f"inside-to-outside rule violated: {k}->{v}")
         if self.keep_two_way:
             for k, v in self.entrance_mapping.items():
                 assert self.entrance_mapping[v] == k, f"keep-two-way rule violated: {k}->{v}"
@@ -268,6 +271,16 @@ class WorldSetup:
             self._buildDungeonChain(settings, rnd)
 
         self.multichest = rnd.choices(MULTI_CHEST_OPTIONS, MULTI_CHEST_WEIGHTS)[0]
+
+        if settings.doorshuffle != "none":
+            import doorshuffle.layout
+            if settings.doorshuffle == "full":
+                # D1-D6 tauschen Räume untereinander, D8 und der Farb-Dungeon wie bei "Basic"
+                import doorshuffle.full
+                self.door_layouts.update(doorshuffle.full.generate(rnd))
+            for dungeon in doorshuffle.layout.SUPPORTED:
+                if dungeon not in self.door_layouts:
+                    self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon)
 
         self.inside_to_outside = settings.entranceshuffle not in {"wild", "insane", "madness"}
         self.keep_two_way = settings.entranceshuffle not in {"chaos", "insane", "madness"}

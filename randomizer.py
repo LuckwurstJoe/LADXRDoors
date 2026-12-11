@@ -69,7 +69,7 @@ class Randomizer:
             rom.save(filename, name="LADXR")
 
         if (args.spoilerformat != "none" or args.log_directory) and not settings.race:
-            log = spoilerLog.SpoilerLog(settings, args, rom)
+            log = spoilerLog.SpoilerLog(settings, args, rom, door_layouts=self.__logic.world_setup.door_layouts)
             if args.log_directory:
                 filename = "LADXR_%s_%s.json" % (datetime.now().strftime("%Y-%m-%d_%H-%M-%S"), log.seed)
                 log_path = os.path.join(args.log_directory, filename)
@@ -197,7 +197,9 @@ class RandomItemPlacer(ItemPlacer):
 
     def run(self, rnd: random.Random) -> None:
         assert sum(self._item_pool.values()) == len(self._spots), "%d != %d" % (sum(self._item_pool.values()), len(self._spots))
-        assert self.logicStillValid(), "Sanity check failed: %s" % (self.logicStillValid(verbose=True))
+        if not self.logicStillValid():
+            # z.B. Entrance Randomizer: ein Gebiet ist mit allen Items nicht erreichbar -> neu würfeln statt Abbruch
+            raise Error("Sanity check failed: not all locations accessible")
 
         # Place keys that are restricted to their dungeon first to avoid running out of valid spots
         dungeon_keys = []

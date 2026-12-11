@@ -8,6 +8,7 @@ import os
 import json
 import struct
 import random
+import unicodedata
 import re
 import math
 import zlib
@@ -520,7 +521,11 @@ def getMarinStartingText(rnd: random.Random):
     # generate random numbers
     # [1;101[, so [1;100]
     
-    line = rnd.choice(lines).strip().decode("unicode_escape")\
+    # UTF-8 lesen und auf ASCII abbilden (z.B. "é" -> "e", "′" -> "'"): sonst bricht formatText bei den
+    # wenigen Zeilen mit Sonderzeichen ab (UnicodeEncodeError, ganzer Seed scheitert). In marin.txt kommt
+    # als Escape nur \n vor; für reine ASCII-Zeilen ist das Ergebnis dasselbe wie mit "unicode_escape".
+    line = rnd.choice(lines).strip().decode("utf-8").replace("\\n", "\n").replace("\u2032", "'")
+    line = unicodedata.normalize("NFKD", line).encode("ascii", "ignore").decode("ascii")\
         .replace('<marinLinesAmount>', str(len(lines)))
     line = re.sub(r'<rnd(?:(-?\d+),)?(-?\d+)>', lambda m: randomNumber(int(m.group(1)) if m.group(1) != None else 1, int(m.group(2))+1, rnd), line)
     line = re.sub(r'<ord(?:(-?\d+),)?(-?\d+)>', lambda m: randomOrdinal(int(m.group(1)) if m.group(1) != None else 1, int(m.group(2))+1, rnd), line)
@@ -852,7 +857,14 @@ def allowColorDungeonSpritesEverywhere(rom):
     """), fill_nop=True)
 
 
-def updateSpriteData(rom):
+class _SpriteRoom:
+    """Raum mit anderer Raum-Nummer für die Sprite-Regeln (Door Shuffle "Full": Raum liegt in einem anderen Dungeon)"""
+    def __init__(self, room, alias):
+        self.__dict__.update(room.__dict__)
+        self.room = alias
+
+
+def updateSpriteData(rom, room_alias=None):
     # Change the special sprite change exceptions
     rom.patch(0x00, 0x0DAD, 0x0DDB, ASM("""
     ; Check for indoor
@@ -895,6 +907,8 @@ noChange:
         if 0x211 <= room_nr <= 0x21E:  # D7 throwing ball thing.
             values[0] = 0x66
         r = RoomEditor(rom, room_nr)
+        if room_alias and room_nr in room_alias:
+            r = _SpriteRoom(r, room_alias[room_nr])
         for obj in r.objects:
             if obj.type_id == 0xC5 and room_nr < 0x100: # Pushable Gravestone
                 values[3] = 0x82

@@ -52,16 +52,21 @@ class Logic:
         elif configuration_options.overworld == "dungeonchain":
             dungeonChain.construct(configuration_options, world_setup=world_setup, world=world, requirements_settings=r)
         elif configuration_options.overworld != "random":
-            world.updateIndoorLocation("d1", dungeon1.Dungeon1(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d2", dungeon2.Dungeon2(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d3", dungeon3.Dungeon3(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d4", dungeon4.Dungeon4(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d5", dungeon5.Dungeon5(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d6", dungeon6.Dungeon6(configuration_options, world_setup, r).entrance)
-            world.updateIndoorLocation("d7", dungeon7.Dungeon7(configuration_options, world_setup, r).entrance)
+            import doorshuffle.logic
+            def dungeonLogic(nr, vanilla):
+                if nr in world_setup.door_layouts:
+                    return doorshuffle.logic.DoorShuffleDungeon(configuration_options, world_setup, r, nr).entrance
+                return vanilla(configuration_options, world_setup, r).entrance
+            world.updateIndoorLocation("d1", dungeonLogic(1, dungeon1.Dungeon1))
+            world.updateIndoorLocation("d2", dungeonLogic(2, dungeon2.Dungeon2))
+            world.updateIndoorLocation("d3", dungeonLogic(3, dungeon3.Dungeon3))
+            world.updateIndoorLocation("d4", dungeonLogic(4, dungeon4.Dungeon4))
+            world.updateIndoorLocation("d5", dungeonLogic(5, dungeon5.Dungeon5))
+            world.updateIndoorLocation("d6", dungeonLogic(6, dungeon6.Dungeon6))
+            world.updateIndoorLocation("d7", dungeonLogic(7, dungeon7.Dungeon7))
             if configuration_options.overworld != "alttp":
-                world.updateIndoorLocation("d8", dungeon8.Dungeon8(configuration_options, world_setup, r).entrance)
-                world.updateIndoorLocation("d0", dungeonColor.DungeonColor(configuration_options, world_setup, r).entrance)
+                world.updateIndoorLocation("d8", dungeonLogic(8, dungeon8.Dungeon8))
+                world.updateIndoorLocation("d0", dungeonLogic(0, dungeonColor.DungeonColor))
             else:
                 world.updateIndoorLocation("d8", dungeon8.Dungeon8(configuration_options, world_setup, r, back_entrance_heartpiece=0x0E0).entrance)
 

@@ -365,6 +365,18 @@ class ItemPool:
                     self.add(pick)
                     required_item_count -= 1
 
+        # Door Shuffle "Full": die Anzahl der kleinen Schlüssel eines Dungeons ergibt sich aus den Schlössern,
+        # die in ihm landen (doorshuffle/full.py); der Unterschied wird mit Rubinen ausgeglichen
+        for nr, lay in logic.world_setup.door_layouts.items():
+            item_name = f"KEY{nr}"
+            diff = lay.data.KEYS - self.get(item_name)
+            if diff > 0:
+                self.removeRupees(diff)
+                self.add(item_name, diff)
+            elif diff < 0:
+                self.remove(item_name, -diff)
+                self.add(RUPEES_20, -diff)
+
         if settings.dungeon_keys == 'removed':
             for n in range(9):
                 item_name = f"KEY{n}"

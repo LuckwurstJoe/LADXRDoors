@@ -29,6 +29,10 @@ MainJumpTable:
         dw   HandleTradeItem                      ; 16
         dw   GiveItemForRoom                      ; 17
         dw   ItemMessageDungeonItem               ; 18
+        dw   DoorShuffleTransition                ; 19
+        dw   DoorShuffleKeyDoor                   ; 1A
+        dw   DoorShuffleBombWall                  ; 1B
+        dw   DoorShuffleStartTransition           ; 1C
 
 StartGameMarinMessage:
         ; Injection to reset our frame counter
@@ -159,3 +163,4 @@ WriteToVRAM:
 #INCLUDE "owl.asm"
 #INCLUDE "evilshop.asm"
 #INCLUDE "nightmareminiboss.asm"
+#INCLUDE "doorshuffle.asm"

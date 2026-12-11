@@ -1,5 +1,6 @@
 import sys
 import json
+import doorshuffle.spoiler
 import logic.main
 import explorer
 import patches.witch
@@ -31,7 +32,7 @@ class SpoilerItemInfo:
 
 
 class SpoilerLog:
-    def __init__(self, settings, args, rom):
+    def __init__(self, settings, args, rom, door_layouts=None):
         if rom.banks[0][7] == 0x01:
             raise RaceRomException()
 
@@ -49,6 +50,15 @@ class SpoilerLog:
 
         world_setup = worldSetup.WorldSetup()
         world_setup.loadFromRom(rom)
+        # Door Shuffle: Verbindungen vom Randomizer übernehmen, sonst aus der Übergangstabelle der ROM lesen
+        import doorshuffle.spoiler
+        if not door_layouts:
+            try:
+                door_layouts = doorshuffle.spoiler.read_from_rom(rom)
+            except Exception:
+                door_layouts = {}
+        world_setup.door_layouts = door_layouts or {}
+        self.door_layouts = world_setup.door_layouts
 
         self.logic = logic.main.Logic(self.settings, world_setup=world_setup)
 
@@ -131,6 +141,7 @@ class SpoilerLog:
                 if isinstance(self.logic, logic.main.Logic) else [
                     {entrance: target for entrance, target in world.world_setup.entrance_mapping.items() if f"{entrance}:inside" != target and entrance != f"{target}:inside"} for world in self.logic.worlds
                 ],
+            "doors": {str(nr): doorshuffle.spoiler.as_json(lay) for nr, lay in sorted(self.door_layouts.items())},
             "seed": self.seed
         }, indent="  ")
 
@@ -149,6 +160,8 @@ class SpoilerLog:
                 for entrance, target in sorted(self.logic.world_setup.entrance_mapping.items()):
                     if f"{entrance}:inside" != target and entrance != f"{target}:inside":
                         lines.append("Entrance: %s -> %s" % (entrance, target))
+            for nr, lay in sorted(self.door_layouts.items()):
+                lines += doorshuffle.spoiler.describe(nr, lay)
             lines += [str(x) for x in sorted(self.accessibleItems, key=lambda x: (x.sphere if x.sphere is not None else sys.maxsize, x.area, x.locationName))]
 
         if self.inaccessibleItems:

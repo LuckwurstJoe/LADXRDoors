@@ -142,3 +142,7 @@ cython_debug/
 .vscode
 LADXR_*.txt
 LADXR_*.json
+
+# Lokale Arbeitsdateien (Kataloge, Karten, Tests, ROM)
+work/
+*.gbc

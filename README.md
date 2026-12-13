@@ -30,6 +30,7 @@ These overworld options are not available together with door shuffle and are hid
 ## Door tracker
 
 The branch comes with a door tracker that runs in the browser. It shows the rooms of every dungeon with their numbered exits, and lets you note which exit leads where while you play.
+With the Magpie autotracker connected, rooms are placed and connected automatically.
 
 In the web UI the tracker is available at `/tracker/`.
 

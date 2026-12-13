@@ -1,0 +1,253 @@
+; Door Shuffle "Full": Räume aus anderen Dungeons mit den Grafiken ihres Heimat-Dungeons zeichnen.
+;
+; Ein Dungeon lädt beim Betreten seine Boden-, Wand- und Einrichtungs-Kacheln (LoadIndoorTiles, je nach hMapId).
+; Liegt ein Raum aus einem anderen Dungeon darin, passen diese Kacheln nicht. Deshalb wird hier in jedem Bild
+; (Hauptschleife) geprüft, welcher Kachelsatz zum aktuellen Raum gehört; passt der geladene nicht, wird der
+; richtige in 16 Häppchen zu je $40 Bytes nachgeladen (ein Häppchen pro Bild, Schreiben nur wenn VRAM frei).
+;
+; WRAM (unbenutzter Bereich $DD00-$DDD0):
+;   $DD80 geladener Kachelsatz (0-5), $FF = der von hMapId (nach einem vollständigen Laden durch das Spiel)
+;   $DD81 Kachelsatz, der gerade nachgeladen wird
+;   $DD82 Häppchen 0-15, $FF = nichts zu tun
+;
+; Tabelle (gefüllt von patches/dungeonGfx.py, Kennung "DGFX"):
+;   +4       1 = eingeschaltet (nur bei Door Shuffle "Full")
+;   +5       je Kachelsatz 0-5: Bank Boden/Wände, Seite Boden, Seite Wände, Bank Einrichtung, Seite Einrichtung
+;   +5+30    256 Bytes: Heimat-Kachelsatz je Raum $1xx (niedriges Byte), $FF = keiner (wie hMapId)
+
+; Nachgeladen wird nur die Einrichtung (Häppchen 12-15, z.B. Wandstatuen). Boden und Wände bleiben die des
+; aktuellen Dungeons (gewünscht).
+
+DungeonGfxMainLoop:
+        call DungeonSheetPending
+        call DungeonGfxUpdate
+        jp   MainLoop
+
+; Sprite-Kachelsätze beim Raumwechsel (statt des Originals in SelectRoomTilesets, Bank 0):
+; $DD88 = Kachelsatz, $DD89 = Platz 0-3 (de geht im Sprung verloren), bc -> wLoadedEntitySpritesheets + Platz,
+; hMultiPurpose0 = Anzahl bisher angefordert.
+; Das Original kann pro Raumwechsel nur 2 Plätze laden (A und B); ab dem dritten wird der Platz hier als
+; "offen" ($FE) markiert und der Kachelsatz in $DD84+Platz gemerkt. DungeonSheetPending lädt ihn danach.
+DungeonSheetRequest:
+        ld   a, [$DD88]
+        ld   e, a
+        ld   a, [$DD89]
+        ld   d, a
+        ld   a, e
+        ld   [bc], a
+        ldh  a, [$FFD7]      ; hMultiPurpose0
+        inc  a
+        ldh  [$FFD7], a
+        dec  a
+        jr   nz, .notA
+        ld   a, d
+        ld   [$C197], a      ; wEntityTilesSpriteslotIndexA
+        ld   a, $01
+        ldh  [$FF91], a      ; hNeedsUpdatingEntityTilesA
+        ret
+.notA:
+        dec  a
+        jr   nz, .later
+        ld   a, d
+        ld   [$C10D], a      ; wEntityTilesSpriteslotIndexB
+        ld   a, $01
+        ld   [$C10E], a      ; wNeedsUpdatingEntityTilesB
+        ret
+.later:
+        ld   a, $FE
+        ld   [bc], a
+        ld   a, d
+        add  a, $84
+        ld   l, a
+        ld   h, $DD
+        ld   [hl], e
+        ret
+
+; Offene Sprite-Kachelsätze laden, sobald A und B fertig sind (einer pro Durchgang, über A)
+DungeonSheetPending:
+        ldh  a, [$FF91]
+        ld   hl, $C10E
+        or   [hl]
+        ret  nz
+        ld   hl, $C193       ; wLoadedEntitySpritesheets
+        ld   c, $00
+.loop:
+        ld   a, [hl]
+        cp   $FE
+        jr   z, .found
+        inc  hl
+        inc  c
+        ld   a, c
+        cp   $04
+        jr   nz, .loop
+        ret
+.found:
+        ld   a, c
+        add  a, $84
+        ld   e, a
+        ld   d, $DD
+        ld   a, [de]
+        ld   [hl], a
+        ld   a, c
+        ld   [$C197], a
+        ld   a, $01
+        ldh  [$FF91], a
+        ret
+
+DungeonGfxUpdate:
+        ld   a, [DungeonGfxTable + 4]
+        and  a
+        ret  z
+        ld   a, [$DB95]      ; wGameplayType
+        cp   $0B             ; GAMEPLAY_WORLD
+        ret  nz
+        ld   a, [$DBA5]      ; wIsIndoor
+        and  a
+        ret  z
+        ldh  a, [$FFF7]      ; hMapId
+        cp   $06
+        ret  nc
+        ld   c, a            ; c = Kachelsatz des Dungeons
+
+        ; b = gewünschter Kachelsatz (Heimat des Raums)
+        ldh  a, [$FFF6]      ; hMapRoom
+        ld   e, a
+        ld   d, $00
+        ld   hl, DungeonGfxTable + 5 + 30
+        add  hl, de
+        ld   a, [hl]
+        cp   $06
+        jr   c, .haveWanted
+        ld   a, c
+.haveWanted:
+        ld   b, a
+
+        ; läuft gerade ein Nachladen?
+        ld   a, [$DD82]
+        cp   $10
+        jr   nc, .idle
+        ld   a, [$DD81]
+        cp   b
+        jr   z, .continue
+.restart:
+        ld   a, b
+        ld   [$DD81], a
+        ld   a, $0C          ; erstes Häppchen (0 = auch Boden und Wände)
+        ld   [$DD82], a
+        jr   .continue
+
+.idle:
+        ld   a, [$DD80]
+        cp   $06
+        jr   c, .haveLoaded
+        ld   a, c            ; $FF (oder ungültig): der Satz von hMapId ist geladen
+.haveLoaded:
+        cp   b
+        ret  z
+        jr   .restart
+
+.continue:
+        call DungeonGfxStage
+        ld   a, [$DD82]
+        inc  a
+        ld   [$DD82], a
+        cp   $10
+        ret  nz
+        ld   a, $FF
+        ld   [$DD82], a
+        ld   a, [$DD81]
+        ld   [$DD80], a
+        ret
+
+; Ein Häppchen ($40 Bytes) des Kachelsatzes [$DD81], Nummer [$DD82], ins VRAM kopieren
+DungeonGfxStage:
+        ld   a, [$DD81]
+        ld   c, a
+        add  a, a
+        add  a, a
+        add  a, c            ; *5
+        ld   e, a
+        ld   d, $00
+        ld   hl, DungeonGfxTable + 5
+        add  hl, de          ; hl -> Bank Boden/Wände, Seite Boden, Seite Wände, Bank Einrichtung, Seite Einrichtung
+
+        ld   a, [$DD82]
+        cp   $04
+        jr   c, .floor
+        cp   $0C
+        jr   c, .walls
+        ; Einrichtung: Häppchen 12-15 -> $8F00
+        sub  $0C
+        ld   c, a
+        inc  hl
+        inc  hl
+        inc  hl
+        ld   b, [hl]         ; Bank
+        inc  hl
+        ld   d, [hl]         ; Seite
+        ld   a, $8F
+        jr   .go
+.walls:
+        ; Wände: Häppchen 4-11 -> $9200
+        sub  $04
+        ld   c, a
+        ld   b, [hl]
+        inc  hl
+        inc  hl
+        ld   d, [hl]
+        ld   a, $92
+        jr   .go
+.floor:
+        ; Boden: Häppchen 0-3 -> $9100
+        ld   c, a
+        ld   b, [hl]
+        inc  hl
+        ld   d, [hl]
+        ld   a, $91
+.go:
+        ; c = Häppchen im Teil (0-7), b = Bank, d = Quellseite, a = Zielseite
+        push af
+        ld   a, c
+        swap a               ; *$40: (c & 3) * $40 -> niedriges Byte, (c >> 2) -> Seite
+        add  a, a
+        add  a, a
+        and  $C0
+        ld   e, a            ; niedriges Byte von Quelle und Ziel
+        ld   a, c
+        srl  a
+        srl  a
+        add  a, d
+        ld   h, a
+        ld   l, e            ; hl = Quelle
+        pop  af
+        ld   d, a
+        ld   a, c
+        srl  a
+        srl  a
+        add  a, d
+        ld   d, a            ; de = Ziel
+
+        ld   c, $40
+.copy:
+        ld   a, b
+        rst  $28             ; a = [Bank b : hl]
+        inc  hl
+        push bc
+        ld   b, a
+        di
+.wait:
+        ldh  a, [$FF41]      ; rSTAT: Modus 2/3 -> VRAM evtl. gesperrt
+        and  $02
+        jr   nz, .wait
+        ld   a, b
+        ld   [de], a
+        ei
+        pop  bc
+        inc  de
+        dec  c
+        jr   nz, .copy
+        ret
+
+DungeonGfxTable:
+        db   $44, $47, $46, $58   ; "DGFX"
+        ds   1 + 30 + 256

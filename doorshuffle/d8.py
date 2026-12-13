@@ -254,4 +254,4 @@ FIXED_LINKS = [
     (("23A", "a3"), ("23D", "a1"), None, None),                   # F: draußen über Tal Tal
 ]
 PORTALS = [(("23F", "a1"), ("25D", "a1"), "MINIBOSS"), (("25C", "a1"), ("25D", "a1"), None)]
-REQUIRED_AREAS = {"23F": ["a1"], "252": ["a1"], "bossweg": ["boss", "instrument"]}
+REQUIRED_AREAS = {"23F": ["a1"], "252": ["a1"], "250": ["a8"], "bossweg": ["boss", "instrument"]}   # 250 a8 = #93, einziger Weg durch die Lava

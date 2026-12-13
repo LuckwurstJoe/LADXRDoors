@@ -4,7 +4,7 @@
 
 MainJumpTable:
         rst  0 ; JUMP TABLE
-        dw   MainLoop                             ; 0
+        dw   DungeonGfxMainLoop                   ; 0 (ruft MainLoop auf)
         dw   RenderChestItem                      ; 1
         dw   GiveItemFromChest                    ; 2
         dw   ItemMessage                          ; 3
@@ -33,6 +33,10 @@ MainJumpTable:
         dw   DoorShuffleKeyDoor                   ; 1A
         dw   DoorShuffleBombWall                  ; 1B
         dw   DoorShuffleStartTransition           ; 1C
+        dw   DungeonChecksRender                  ; 1D
+        dw   DungeonChecksSlideIn                 ; 1E
+        dw   DungeonChecksLoadTiles               ; 1F
+        dw   DungeonSheetRequest                  ; 20
 
 StartGameMarinMessage:
         ; Injection to reset our frame counter
@@ -164,3 +168,5 @@ WriteToVRAM:
 #INCLUDE "evilshop.asm"
 #INCLUDE "nightmareminiboss.asm"
 #INCLUDE "doorshuffle.asm"
+#INCLUDE "dungeonchecks.asm"
+#INCLUDE "dungeongfx.asm"

@@ -48,6 +48,7 @@ TOGETHER = [
     (0x169, 0x17C),                 # D4: Treppe 169 -> Seitenansicht 17C
     (0x180, 0x184, 0x192, 0x195),   # D5: Master Stalfos (vier Kämpfe hintereinander)
     (0x154, 0x14C, 0x150),          # D3: Schalter in 154 öffnet die Truhen in 14C und 150 (wird beim Betreten eines anderen Dungeons zurückgesetzt)
+    (0x163, 0x167),                 # D4: 163 zeigt die Lösung des Kachel-Puzzles in 167 (wird beim Laden der Oberwelt neu gewürfelt)
 ]
 # Räume, die immer im eigenen Dungeon bleiben
 HOME_ROOMS = {

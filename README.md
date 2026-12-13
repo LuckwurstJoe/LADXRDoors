@@ -35,10 +35,6 @@ In the web UI the tracker is available at `/tracker/`.
 
 ## Usage
 
-The only requirements are: to use python3, and the English v1.0 ROM for Links Awakening DX.
-
-The proper SHA-1 for the rom is `d90ac17e9bf17b6c61624ad9f05447bdb5efc01a`.
-
 Basic usage:
 `python3 main.py zelda.gbc`
 
@@ -75,3 +71,8 @@ Inherited from LADXR:
 ## Credits
 
 Based on [LADXR](https://github.com/daid/LADXR) by daid and contributors.
+
+
+## AI Usage of this branch
+
+The door shuffle code in this branch (room data, layout generation, logic, ROM patches) and the door tracker were written with the help of an AI assistant (Claude by Anthropic). The results were tested by playing generated seeds, but there may still be bugs. If you find a problem, please open an issue with the seed and the room number.

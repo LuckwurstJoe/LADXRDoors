@@ -71,8 +71,9 @@ Inherited from LADXR:
 
 ## Credits
 
-Based on [LADXR](https://github.com/daid/LADXR) by daid and contributors.
-
+* Based on [LADXR](https://github.com/daid/LADXR) by daid and contributors.
+* Door tracker based on [ALTTPR Door Tracker](https://github.com/Sacko-AuSdL/ALTTPR_Door_Tracker) by Sacko.
+* Autotracking via [Magpie](https://github.com/kbranch/Magpie) by kbranch.
 
 ## AI Usage of this branch
 

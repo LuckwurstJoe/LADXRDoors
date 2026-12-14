@@ -211,6 +211,23 @@ DungeonChecksLoadTiles:
         jr   z, .lcdOn
         ld   a, $01
         ldh  [$FF4F], a      ; VBK = 1
+        ; Die Kacheln gehören eigentlich zu Links Gegenständen (z.B. Feuerstab beim Ausholen):
+        ; Original einmal sichern, DungeonChecksRestore schreibt es nach dem Menü zurück
+        ld   a, [$DD8F]
+        and  a
+        jr   nz, .saved
+        ld   hl, $8400
+        ld   de, $DDA0
+        ld   c, $20
+.save:
+        ld   a, [hl+]
+        ld   [de], a
+        inc  de
+        dec  c
+        jr   nz, .save
+        ld   a, $01
+        ld   [$DD8F], a
+.saved:
         ld   hl, StatusChestTiles
         ld   de, $8400
         ld   c, $20
@@ -225,6 +242,39 @@ DungeonChecksLoadTiles:
 .lcdOn:
         ld   a, [$D6FD]      ; wLCDControl
         ldh  [$FF40], a      ; rLCDC
+        ret
+
+; Hauptschleife: zurück im Spiel (nicht mehr im Menü) -> gesicherte Kacheln wieder nach VRAM-Bank 1
+DungeonChecksRestore:
+        ld   a, [$DD8F]
+        and  a
+        ret  z
+        ld   a, [$DB95]      ; wGameplayType
+        cp   $0B             ; GAMEPLAY_WORLD
+        ret  nz
+        ld   hl, $DDA0
+        ld   de, $8400
+        ld   c, $20
+.copy:
+        ld   b, [hl]
+        inc  hl
+        di
+.wait:
+        ldh  a, [$FF41]      ; rSTAT: Modus 2/3 -> VRAM evtl. gesperrt
+        and  $02
+        jr   nz, .wait
+        ld   a, $01
+        ldh  [$FF4F], a      ; VBK = 1
+        ld   a, b
+        ld   [de], a
+        xor  a
+        ldh  [$FF4F], a      ; VBK = 0
+        ei
+        inc  de
+        dec  c
+        jr   nz, .copy
+        xor  a
+        ld   [$DD8F], a
         ret
 
 StatusChestTiles:

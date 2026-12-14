@@ -19,6 +19,7 @@
 ; aktuellen Dungeons (gewünscht).
 
 DungeonGfxMainLoop:
+        call DungeonChecksRestore
         call DungeonSheetPending
         call DungeonGfxUpdate
         jp   MainLoop

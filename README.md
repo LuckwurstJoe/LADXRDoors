@@ -30,11 +30,14 @@ These overworld options are not available together with door shuffle and are hid
 ## Door tracker
 
 The branch comes with a door tracker that runs in the browser. It shows the rooms of every dungeon with their numbered exits, and lets you note which exit leads where while you play.
-With the Magpie autotracker connected, rooms are placed and connected automatically.
 
 In the web UI the tracker is available at `/tracker/`.
 
 ## Usage
+
+The only requirements are: to use python3, and the English v1.0 ROM for Links Awakening DX.
+
+The proper SHA-1 for the rom is `d90ac17e9bf17b6c61624ad9f05447bdb5efc01a`.
 
 Basic usage:
 `python3 main.py zelda.gbc`
@@ -71,10 +74,8 @@ Inherited from LADXR:
 
 ## Credits
 
-* Based on [LADXR](https://github.com/daid/LADXR) by daid and contributors.
-* Door tracker based on [ALTTPR Door Tracker](https://github.com/Sacko-AuSdL/ALTTPR_Door_Tracker) by Sacko.
-* Autotracking via [Magpie](https://github.com/kbranch/Magpie) by kbranch.
+Based on [LADXR](https://github.com/daid/LADXR) by daid and contributors.
 
-## AI Usage of this branch
+## AI disclaimer
 
 The door shuffle code in this branch (room data, layout generation, logic, ROM patches) and the door tracker were written with the help of an AI assistant (Claude by Anthropic). The results were tested by playing generated seeds, but there may still be bugs. If you find a problem, please open an issue with the seed and the room number.

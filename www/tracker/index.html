@@ -237,7 +237,7 @@ de:{
   cfPlaceTwice:(r,d)=>`${r} liegt schon in ${d}. Trotzdem auch hier hinlegen?`,
   rNotPlaced:(q,d)=>`${q} liegt in ${d} noch nicht auf der Fläche.`,rIncomplete:"Raumnummer vervollständigen …",
   rUnknown:q=>`Raum ${q} gibt es im Tracker nicht.`,rMulti:l=>`Mehrere Treffer: ${l}`,
-  fromLink:r=>`Link in ${r}`,fromEntrance:"Eingang",rNoStart:"Kein Startpunkt: Eingang liegt nicht auf der Fläche.",
+  fromLink:r=>`Link in ${r}`,fromEntrance:"Eingang",pegState:s=>`Schalterblöcke: ${s?"umgeschaltet":"Grundstellung"}`,pegTip:"Annahme für die Wegsuche, das Spiel meldet die Stellung nicht. Klick zum Umstellen. Beim Betreten eines Dungeons: Grundstellung.",rNoStart:"Kein Startpunkt: Eingang liegt nicht auf der Fläche.",
   rNoPath:(f,t)=>`Noch kein bekannter Weg von ${f} nach ${t}.`,rHere:r=>`Du bist schon in ${r}.`,
   rSteps:n=>`${n} ${n===1?"Übergang":"Übergänge"}`,rNote:"Schlüssel, Items und Schalter werden nicht geprüft.",
   atNoConn:"Verbindung nicht möglich",atConnecting:"verbinde …",atWaiting:"verbunden, warte auf das Spiel",
@@ -310,7 +310,7 @@ en:{
   cfPlaceTwice:(r,d)=>`${r} is already placed in ${d}. Place it here as well?`,
   rNotPlaced:(q,d)=>`${q} is not on the ${d} canvas yet.`,rIncomplete:"Complete the room number …",
   rUnknown:q=>`Room ${q} is not part of the tracker.`,rMulti:l=>`Several matches: ${l}`,
-  fromLink:r=>`Link in ${r}`,fromEntrance:"Entrance",rNoStart:"No starting point: the entrance is not on the canvas.",
+  fromLink:r=>`Link in ${r}`,fromEntrance:"Entrance",pegState:s=>`Switch blocks: ${s?"switched":"default"}`,pegTip:"Assumed for the path search, the game does not report it. Click to change. Entering a dungeon resets it to default.",rNoStart:"No starting point: the entrance is not on the canvas.",
   rNoPath:(f,t)=>`No known path from ${f} to ${t} yet.`,rHere:r=>`You are already in ${r}.`,
   rSteps:n=>`${n} ${n===1?"transition":"transitions"}`,rNote:"Keys, items and switches are not checked.",
   atNoConn:"cannot connect",atConnecting:"connecting …",atWaiting:"connected, waiting for the game",
@@ -834,8 +834,10 @@ function startNode(G){
       const dist=Math.hypot((dr.x-c.cx*RW)/16-.5-c.x,(dr.y-c.cy*RH)/16-.5-c.y);if(dist<bd){bd=dist;best=dr;}}
     const room=AT.last.r;
     let area=best?best.area:(DUNG[u.src].logic.checkAreas[room]||[])[0];
+    if(AT.arrArea&&AT.arrArea.uid===u.id&&!(best&&bd<1.5))area=AT.arrArea.area;
     if(!area){const dg=DUNG[u.src];const un=Object.keys(dg.areaUnit).find(k=>dg.areaUnit[k]===u.id);area=un+"/"+dg.logic.areas[un][0];}
-    return {key:nk(u.src,area,0),label:tr("fromLink",room)};
+    const pg=!!DUNG[u.src].logic.pegs;
+    return {key:nk(u.src,area,pg?(prefs.peg||0):0),label:tr("fromLink",room),peg:pg?(prefs.peg||0):null};
   }
   const lg=DUNG[S.active].logic;
   if(!G.AU[S.active+"|"+lg.entrance])return null;
@@ -882,7 +884,7 @@ function computeRoute(){
   if(!tg)return {error:tr("rGone",ROUTE.label),label:ROUTE.label};
   let end=tg.nodes[0];for(const n of tg.nodes)if(sol.dist[n]<sol.dist[end])end=n;
   const path=[];for(let n=end;sol.prev[n];n=sol.prev[n].from)path.unshift(sol.prev[n]);
-  const res={from:sol.st.label,label:tg.label,target:tg.uid,steps:[],conns:new Map(),links:[],tiles:new Set(),items:!!sol.ctx.items};
+  const res={from:sol.st.label,label:tg.label,target:tg.uid,steps:[],conns:new Map(),links:[],tiles:new Set(),items:!!sol.ctx.items,peg:sol.st.peg};
   const startUid=sol.G.AU[sol.st.key.split("|").slice(0,2).join("|")];if(startUid)res.tiles.add(startUid);
   const dim=s=>` <span style="color:var(--muted)">${s}</span>`;
   for(const p of path){const e=p.e;
@@ -906,7 +908,7 @@ function computeRoute(){
 function renderRoute(R){
   for(const el of world.querySelectorAll(".tile.route,.tile.goal"))el.classList.remove("route","goal");
   if(R&&R.tiles)for(const id of R.tiles){const el=world.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);if(el)el.classList.add(id===R.target?"goal":"route");}
-  const key=R?JSON.stringify([R.error,R.from,R.label,R.items,R.steps&&R.steps.map(s=>s.html)]):"";
+  const key=R?JSON.stringify([R.error,R.from,R.label,R.items,R.peg,R.steps&&R.steps.map(s=>s.html)]):"";
   if(key===lastRouteKey)return;lastRouteKey=key;
   const out=document.getElementById("routeOut");
   document.getElementById("routePanel").style.display=R?"block":"none";
@@ -914,7 +916,9 @@ function renderRoute(R){
   if(R.error){out.innerHTML=`<div class="err">${R.error}</div>`;return;}
   const n=R.steps.filter(s=>!s.sub).length;
   if(!R.steps.length){out.innerHTML=`<div class="rh">${tr("rHere",R.label)}</div>`;return;}
-  out.innerHTML=`<div class="rh">${R.from} → ${R.label} · ${tr("rSteps",n)}</div><ol>${(()=>{let c=0;return R.steps.map((s,i)=>`<li data-i="${i}"${s.sub?' class="sub"':` value="${++c}"`}>${s.html}</li>`).join("");})()}</ol><div class="note">${R.items?tr("rWithItems"):tr("rNoItems")}</div>`;
+  const pegBtn=R.peg==null?"":`<div class="note"><a href="#" id="pegToggle" title="${tr("pegTip")}">⇄ ${tr("pegState",R.peg)}</a></div>`;
+  out.innerHTML=`<div class="rh">${R.from} → ${R.label} · ${tr("rSteps",n)}</div>${pegBtn}<ol>${(()=>{let c=0;return R.steps.map((s,i)=>`<li data-i="${i}"${s.sub?' class="sub"':` value="${++c}"`}>${s.html}</li>`).join("");})()}</ol><div class="note">${R.items?tr("rWithItems"):tr("rNoItems")}</div>`;
+  const pt=document.getElementById("pegToggle");if(pt)pt.onclick=ev=>{ev.preventDefault();prefs.peg=prefs.peg?0:1;save();lastRouteKey=null;renderLines();};
   for(const li of out.querySelectorAll("li"))li.onclick=()=>{const st=R.steps[+li.dataset.i];
     if(st.key){const p=doorPos(st.key);if(p)centerOn(p[0],p[1]);const el=world.querySelector(`.door[data-key="${CSS.escape(st.key)}"]`);if(el){el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash");}}
     else if(st.tile){const c=unitCenter(st.tile);if(c)centerOn(c[0],c[1]);}};
@@ -1014,7 +1018,21 @@ function onLocation(room,x,y){
     else if(prev.info.uid===info.uid)res=tr("logSameTile");
     else res=autoLink(prev,now);
     atLog(`${pos(prev)} → ${pos(now)}: ${res}`);
+    // Wo man den Raum betreten hat (Ausgang oder Landestelle von Treppe/Loch) merken: Startbereich der Wegsuche ab Link,
+    // nicht der Ausgang, der gerade am nächsten liegt
+    AT.arrArea=null;
+    if(prev.info&&info&&prev.info.uid!==info.uid&&res!==tr("logNoEdge")){   // durch einen Ausgang: dessen Bereich
+      const e=edgePair(prev,now),dB=e&&pickDoor(now,e.sB);if(dB)AT.arrArea={uid:info.uid,area:dB.area};
+    }
+    if(prev.info&&info&&prev.info.uid!==info.uid&&res===tr("logNoEdge")){
+      const src=UNITS[info.uid].src,dg=DUNG[src],uOf=a=>dg.areaUnit[a.split("/")[0]];
+      for(const [a,c,f,k] of dg.logic.fixed){
+        if(f!==false&&uOf(a)===prev.info.uid&&uOf(c)===info.uid){AT.arrArea={uid:info.uid,area:c};break;}
+        if(k!==false&&uOf(c)===prev.info.uid&&uOf(a)===info.uid){AT.arrArea={uid:info.uid,area:a};break;}
+      }
+    }
   }
+  if(info&&prev&&!prev.info&&prefs.peg){prefs.peg=0;save();lastRouteKey=null;}
   AT.cur=info?{...info,x,y}:null;
   if(changed&&info){
     const tab=dungeonFor(info.uid);AT.dungeon=tab;

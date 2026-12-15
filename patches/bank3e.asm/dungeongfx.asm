@@ -19,10 +19,51 @@
 ; aktuellen Dungeons (gewünscht).
 
 DungeonGfxMainLoop:
+        call DungeonSwitchBlockFix
         call DungeonChecksRestore
         call DungeonSheetPending
         call DungeonGfxUpdate
         jp   MainLoop
+
+; Schalterblöcke: Lädt ein Raumwechsel einen anderen Raum-Kachelsatz (bei gemischten Türen häufig), überschreibt er
+; die Kacheln der Schalterblöcke ($9040-$90BF) mit der Grundstellung. Steht der Schalter anders, sähen hohe Blöcke
+; niedrig aus und umgekehrt. Nach jedem Bildlauf in einen Raum mit Schalterblöcken die Kacheln neu setzen lassen
+; (wie das Original beim Raumwechsel, nur nachdem der Kachelsatz sicher geladen ist).
+DungeonSwitchBlockFix:
+        ld   a, [$DBA5]      ; wIsIndoor
+        and  a
+        jr   z, .reset
+        ld   a, [$DB95]      ; wGameplayType
+        cp   $0B
+        jr   nz, .reset
+        ld   a, [$C124]      ; wRoomTransitionState
+        and  a
+        jr   z, .settled
+        ld   a, $01          ; Bildlauf in einen Nachbarraum läuft
+        ld   [$DD8D], a
+        ret
+.settled:
+        ld   a, [$DD8D]      ; nur nach einem Bildlauf (Warps/Treppen/Betreten laden alles selbst neu)
+        and  a
+        ret  z
+        xor  a
+        ld   [$DD8D], a
+        ld   a, [$D6FA]      ; wRoomSwitchableObject
+        cp   $02             ; Schalterblöcke
+        ret  nz
+        ldh  a, [$FFBB]      ; hSwitchBlockNeedingUpdate
+        and  a
+        ret  nz
+        ld   a, [$D6F8]      ; wSwitchableObjectAnimationStage (Umschalten läuft gerade?)
+        and  a
+        ret  nz
+        ld   a, $02
+        ldh  [$FFBB], a
+        ret
+.reset:
+        xor  a
+        ld   [$DD8D], a
+        ret
 
 ; Sprite-Kachelsätze beim Raumwechsel (statt des Originals in SelectRoomTilesets, Bank 0):
 ; $DD88 = Kachelsatz, $DD89 = Platz 0-3 (de geht im Sprung verloren), bc -> wLoadedEntitySpritesheets + Platz,

@@ -580,11 +580,13 @@ def _route_reach(data, lay, spec, items):
         for s in (0, 1):
             if st is None or st == s:
                 tbl.setdefault(a + (s,), []).append(b + (s,))
+    drops = set(getattr(data, "DROPS", ())) if spec.get("carry") else set()
     for un, u in data.UNITS.items():
         for a, b, fwd, back in u["inner"]:
             for x, y, r in (((un, a), (un, b), fwd), ((un, b), (un, a), back)):
                 if r is not False:
-                    add(route, x, y, r)
+                    if (un, x[1], y[1]) not in drops:      # mit der Kugel in der Hand nicht hinunterspringen
+                        add(route, x, y, r)
                     add(walk, x, y, r)
     for a, b, typ in lay.connections:
         ua, sa = lay.slot(a)
@@ -618,7 +620,53 @@ def _route_reach(data, lay, spec, items):
                     seen.add(m)
                     todo.append(m)
         return seen
+    # Erreichbarkeit im Fußweg-Graphen einmal vorab (starke Zusammenhangskomponenten + Bitmengen), statt je Knoten zu suchen
+    nodes = set(walk) | {m for v in walk.values() for m in v} | set(route) | {m for v in route.values() for m in v}
+    nodes |= {st + (s,) for st in spec["start"] for s in (0, 1)}
+    index, low, comp, stack, onst, cnt = {}, {}, {}, [], set(), [0]
+    ncomp = [0]
+    for root in nodes:
+        if root in index:
+            continue
+        work = [(root, iter(walk.get(root, ())))]
+        index[root] = low[root] = cnt[0]; cnt[0] += 1; stack.append(root); onst.add(root)
+        while work:
+            v, it = work[-1]
+            for w in it:
+                if w not in index:
+                    index[w] = low[w] = cnt[0]; cnt[0] += 1; stack.append(w); onst.add(w)
+                    work.append((w, iter(walk.get(w, ()))))
+                    break
+                elif w in onst:
+                    low[v] = min(low[v], index[w])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[v])
+                if low[v] == index[v]:
+                    while True:
+                        w = stack.pop(); onst.discard(w); comp[w] = ncomp[0]
+                        if w == v:
+                            break
+                    ncomp[0] += 1
+    # Tarjan nummeriert Komponenten in umgekehrter topologischer Reihenfolge: Nachfolger zuerst
+    members = {}
+    for v, c in comp.items():
+        members.setdefault(c, []).append(v)
+    creach = {}
+    for c in range(ncomp[0]):
+        bits = 1 << c
+        for v in members[c]:
+            for w in walk.get(v, ()):
+                if comp[w] != c:
+                    bits |= creach[comp[w]]
+        creach[c] = bits
+
+    def toggle_ok(n, other):
+        return other in comp and (creach[comp[n]] >> comp[other]) & 1
+
     seen = set()
+    graph = {}
     todo = [st + (s,) for st in spec["start"] for s in (0, 1)]
     while todo:
         n = todo.pop()
@@ -627,10 +675,25 @@ def _route_reach(data, lay, spec, items):
         seen.add(n)
         nxt = list(route.get(n, ()))
         other = n[:2] + (1 - n[2],)
-        if other not in seen and other in bfs(walk, [n]):
+        if toggle_ok(n, other):
             nxt.append(other)
+        graph[n] = nxt
         todo += [m for m in nxt if m not in seen]
-    return {name for name, (un, ar) in spec["targets"].items() if (un, ar, 0) in seen or (un, ar, 1) in seen}
+    found = {name for name, (un, ar) in spec["targets"].items() if (un, ar, 0) in seen or (un, ar, 1) in seen}
+    if spec.get("carry") and found:
+        # Die Kugel bleibt liegen, wo man sie ablegt, und lässt sich nicht zurücksetzen: von jeder Säule aus (in jeder
+        # Schalterstellung, in der man dort ankommen kann) müssen alle anderen Säulen noch erreichbar sein, sonst
+        # führt schon die Reihenfolge der Säulen in eine Sackgasse.
+        rev = {}
+        for n, nxt in graph.items():
+            for m in nxt:
+                rev.setdefault(m, []).append(n)
+        at = {name: [t for t in ((un, ar, 0), (un, ar, 1)) if t in seen] for name, (un, ar) in spec["targets"].items()}
+        for name in list(found):
+            back = bfs(rev, at[name])
+            if any(not set(at[o]) <= back for o in found if o != name):
+                found.discard(name)
+    return found
 
 
 def route_requirements(data, lay):

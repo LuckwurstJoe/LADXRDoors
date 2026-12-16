@@ -180,7 +180,7 @@ Spoiler logs can not be generated for ROMs generated with race mode enabled, and
                 description="""Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.
 [None] Vanilla dungeons.
 [Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).
-[Full] Rooms of dungeons 1 to 6 are spread across these six dungeons; entrance and boss stay. A room runs under the dungeon it ends up in (keys, map, music). Dungeons 7, 8 and the Color Dungeon act as Basic."""),
+[Full] The rooms of all dungeons are spread across all dungeons. Entrances, boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
             Setting('entranceshuffle', 'Entrances', 'E', 'Entrance randomizer', options=[("none", '', "Default"), ("simple", 's', "Simple"), ("split", 'S', "Split"), ("mixed", 'm', "Mixed"), ("wild", 'w', "Wild"), ("chaos", "c", "Chaos"), ("insane", 'i', "Insane"), ("madness", 'M', "Madness")], default='none',
                 description="""Randomizes where overworld entrances lead to.
 [Simple] Single entrance caves that contain items are randomized.

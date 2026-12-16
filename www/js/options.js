@@ -301,7 +301,7 @@ var options =
   "category": "Entrances",
   "short_key": "J",
   "label": "Door shuffle",
-  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Full] Rooms of dungeons 1 to 6 are spread across these six dungeons; entrance and boss stay. A room runs under the dungeon it ends up in (keys, map, music). Dungeons 7, 8 and the Color Dungeon act as Basic.",
+  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Full] The rooms of all dungeons are spread across all dungeons. Entrances, boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs.",
   "aesthetic": false,
   "default": "none",
   "options": [

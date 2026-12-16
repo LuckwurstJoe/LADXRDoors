@@ -1,7 +1,7 @@
 """Door Shuffle "Full": Räume aus anderen Dungeons mit den Kacheln ihres Heimat-Dungeons zeichnen.
 
-Code: patches/bank3e.asm/dungeongfx.asm. Hier wird die Tabelle gefüllt (Heimat je Raum $1xx, Quellen der
-Boden-, Wand- und Einrichtungs-Kacheln je Dungeon D1-D6) und das vollständige Laden der Dungeon-Kacheln
+Code: patches/bank3e.asm/dungeongfx.asm. Hier wird die Tabelle gefüllt (Heimat je Raum $1xx/$2xx/$3xx, Quellen der
+Boden-, Wand- und Einrichtungs-Kacheln je Dungeon D1-D8 und Farb-Dungeon) und das vollständige Laden der Dungeon-Kacheln
 durch das Spiel markiert (danach gilt wieder der Kachelsatz von hMapId).
 """
 from assembler import ASM
@@ -9,28 +9,56 @@ from assembler import ASM
 STUB_ADDR = 0x3EA0   # freier Bereich in Bank $20
 
 
+SETS = 9             # Kachelsätze D1-D8, Farb-Dungeon
+ROOMS = 0x220        # Räume $100-$31F
+HOME_OFFSET = 5 + SETS * 5   # ab Kennung "DGFX": Heimat je Raum $100-$31F, 4 Bit (gerade Räume unten), $F = keiner
+
+
+def _table(rom):
+    offset = rom.banks[0x3E].find(b"DGFX")
+    assert offset >= 0, "Kennung DGFX in Bank $3E nicht gefunden"
+    return offset
+
+
+def enabled(rom):
+    offset = rom.banks[0x3E].find(b"DGFX")
+    return offset >= 0 and rom.banks[0x3E][offset + 4] != 0
+
+
+def get_home(rom, room):
+    """Kachelsatz (0-7, 8 = Farb-Dungeon), mit dem der Raum gezeichnet wird, $F = der des Dungeons"""
+    value = rom.banks[0x3E][_table(rom) + HOME_OFFSET + (room - 0x100) // 2]
+    return value >> 4 if room & 1 else value & 0x0F
+
+
+def set_home(rom, room, home):
+    addr = _table(rom) + HOME_OFFSET + (room - 0x100) // 2
+    value = rom.banks[0x3E][addr]
+    rom.banks[0x3E][addr] = value & 0x0F | home << 4 if room & 1 else value & 0xF0 | home
+
+
 def apply(rom, settings):
     if getattr(settings, "doorshuffle", "") != "full":
         return
     from doorshuffle import layout
     bank = rom.banks[0x3E]
-    offset = bank.find(b"DGFX")
-    assert offset >= 0, "Kennung DGFX in Bank $3E nicht gefunden"
+    offset = _table(rom)
     b20 = rom.banks[0x20]
     data = bytearray([1])
-    for m in range(6):
+    for m in range(8):
         floor = b20[0x0589 + m]   # DungeonFloorTilesPointers (Seite in Bank DungeonsTiles)
         walls = b20[0x05A9 + m]   # DungeonWallsTilesPointers (gleiche Bank)
         items = b20[0x05CA + m]   # DungeonItemsTilesPointers (Bank DungeonItemsTiles)
         data += bytes([0x0D | 0x20, floor, walls, 0x12 | 0x20, items])   # GBC-Bänke
-    home = bytearray([0xFF] * 256)
-    for d in range(1, 7):
+    data += bytes([0x35, 0x60, 0x4A, 0x35, 0x61])   # Farb-Dungeon (ColorDungeonTiles); seine Wände werden nie nachgeladen
+    data += bytes([0xFF] * (ROOMS // 2))
+    assert len(data) == HOME_OFFSET - 4 + ROOMS // 2
+    bank[offset + 4:offset + 4 + len(data)] = data
+    for d in range(0, 9):
         for u in layout.DATA[d].UNITS.values():
             for room in u.get("cells", {}).values():
-                if 0x100 <= room < 0x200:
-                    home[room & 0xFF] = d - 1
-    data += home
-    bank[offset + 4:offset + 4 + len(data)] = data
+                if 0x100 <= room < 0x320:
+                    set_home(rom, room, d - 1 if d else 8)
 
     # Vollständiges Laden der Dungeon-Kacheln (TilesetLoadHandlersTable, Eintrag 6 = LoadIndoorTiles):
     # vorher $DD80/$DD82 auf $FF setzen (geladen ist dann der Satz von hMapId, kein Nachladen offen)

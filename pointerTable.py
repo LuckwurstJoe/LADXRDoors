@@ -42,16 +42,23 @@ class PointerTable:
                 assert 0x4000 <= pointer < 0x8000
                 self.__alt_data[key] = self._readData(rom, self.__info["data_bank"], pointer & 0x3FFF)
 
+        overflow = info.get("overflow")
         for n in range(count):
             bank = banks[n] & 0x3f
             pointer = pointers_raw[n]
-            if 0x4000 <= pointer < 0x8000:
+            if overflow is not None and pointer >= 0x8000:
+                # Data was moved to an overflow bank (reading an already patched rom)
+                self.__data.append(self._readData(rom, overflow.bankFromPointer(pointer), pointer & 0x3fff))
+            elif 0x4000 <= pointer < 0x8000:
                 pointer &= 0x3fff
                 self.__data.append(self._readData(rom, bank, pointer))
             else:
                 self.__data.append(pointer)
             self.__banks.append(bank)
 
+        if overflow is not None:
+            # The overflow banks are managed by the overflow object, never as storage of a single table.
+            self.__storage = [st for st in self.__storage if st["bank"] not in overflow.BANKS]
         while self.__mergeStorage():
             pass
         self.__storage.sort(key=lambda n: n["start"])
@@ -129,6 +136,12 @@ class PointerTable:
                         if st["end"] - st["start"] >= len(s) and st["bank"] == bank:
                             my_storage = st
                             break
+                    if my_storage is None and "overflow" in self.__info:
+                        # Home bank is full, the pointer itself tells the game in which overflow bank the data is.
+                        pointer = self.__info["overflow"].add(rom, s)
+                        rom.banks[pointers_bank][pointers_addr+n*2] = pointer & 0xff
+                        rom.banks[pointers_bank][pointers_addr+n*2+1] = pointer >> 8
+                        continue
                     assert my_storage is not None, "Not enough room in storage... %d/%d %s id:%x(%d) bank:%d" % (n, len(self.__data), storage, n, n, bank)
 
                     pointer = my_storage["start"]

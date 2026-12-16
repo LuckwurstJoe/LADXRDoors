@@ -74,6 +74,8 @@ def read_from_rom(rom):
     """Liest die Verbindungen aller Door-Shuffle-Dungeons aus der Übergangstabelle einer fertigen ROM.
     Gibt {Dungeon-Nummer: DoorLayout} zurück (leer, wenn die ROM keinen Door Shuffle hat)."""
     bank = rom.banks[TABLE_BANK]
+    if rom.banks[0x00][0x00E0:0x00E2] == b"\x3E\x3C":
+        return {}   # "Full": Räume liegen auf anderen Plätzen, Zurücklesen gibt es dafür nicht
     entries = []
     i = TABLE_START
     while i + 8 <= len(bank) and bank[i] != 0x80 and any(bank[i:i + 8]):
@@ -82,11 +84,7 @@ def read_from_rom(rom):
     if not entries:
         return {}
     result = {}
-    datas = dict(L.DATA)
-    full = _read_full(rom)
-    if full:
-        datas.update(full)
-    for nr, data in datas.items():
+    for nr, data in L.DATA.items():
         map_id = getattr(data, "MAP_ID", data.DUNGEON)
         mine = [e for e in entries if e[0] == map_id]
         if not mine:
@@ -99,26 +97,6 @@ def read_from_rom(rom):
                    for u in data.UNITS.values() for c, r in u["cells"].items()}
         result[nr] = _read_layout(rom, data, mine, pos)
     return result
-
-
-def _read_full(rom):
-    """"Full": liegen Räume von D1-D6 in fremden Rastern, die zusammengesetzten Daten je Dungeon nachbauen."""
-    from doorshuffle import full as F
-    where = {}
-    for d in F.SOURCES:
-        grid = rom.banks[0x14][0x220 + 64 * (d - 1):0x220 + 64 * d]
-        for i, v in enumerate(grid):
-            if v:
-                where[0x100 + v] = (d, (i % 8, i // 8))
-    units = F._load()
-    if all(where.get(min(un.rooms), (None,))[0] == un.src for un in units.values()):
-        return None
-    unit_pos = {}
-    for n, un in units.items():
-        cell, room = min(un.u["cells"].items(), key=lambda c: c[1])
-        d, (x, y) = where[room]
-        unit_pos[n] = (d, (x - cell[0], y - cell[1]))
-    return {d: F._merge(d, units, [n for n in units if unit_pos[n][0] == d], unit_pos) for d in F.SOURCES}
 
 
 def _read_layout(rom, data, mine, pos):

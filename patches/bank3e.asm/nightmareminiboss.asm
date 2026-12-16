@@ -169,7 +169,8 @@ getBossType:
     xor  a
     ret
 
-.inc_d:
+.inc_d:              ; rooms $3xx, wIsIndoor is 1
+    inc  d
     inc  d
     ret
 

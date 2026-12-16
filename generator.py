@@ -41,6 +41,7 @@ import patches.droppedKey
 import patches.dungeonChecks
 import patches.dungeonGfx
 import patches.doorShuffle
+import patches.roomMix
 import patches.goldenLeaf
 import patches.songs
 import patches.bowwow
@@ -317,10 +318,15 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.core.warpHome(rom, settings.overworld == "dungeonchain" or settings.entranceshuffle in ("chaos", "insane", "madness"))  # Needs to be done after setting the start location.
     patches.titleScreen.setRomInfo(rom, binascii.hexlify(seed).decode("ascii").upper(), settings)
     patches.endscreen.updateEndScreen(rom)
-    import doorshuffle.full
-    patches.aesthetics.updateSpriteData(rom, doorshuffle.full.sprite_room_alias(logic.world_setup.door_layouts))
+    patches.aesthetics.updateSpriteData(rom)
     if args.doubletrouble:
         patches.enemies.doubleTrouble(rom)
+    import doorshuffle.full
+    full_plan = doorshuffle.full.full_plan(logic.world_setup.door_layouts)
+    if full_plan is not None:
+        # Door Shuffle "Full": die Räume werden erst beim Speichern auf ihre neuen Plätze gelegt, auf einer Kopie.
+        # Alle Patches und das Spoiler-Log arbeiten so mit den Original-Raumnummern.
+        rom.finalize = lambda target: patches.roomMix.apply_plan(target, full_plan)
     for pymod in pymods:
         pymod.postPatch(rom)
     return rom

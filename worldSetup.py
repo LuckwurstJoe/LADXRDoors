@@ -275,7 +275,7 @@ class WorldSetup:
         if settings.doorshuffle != "none":
             import doorshuffle.layout
             if settings.doorshuffle == "full":
-                # D1-D6 tauschen Räume untereinander, D8 und der Farb-Dungeon wie bei "Basic"
+                # Die Räume aller Dungeons werden auf alle Dungeons verteilt
                 import doorshuffle.full
                 self.door_layouts.update(doorshuffle.full.generate(rnd))
             for dungeon in doorshuffle.layout.SUPPORTED:

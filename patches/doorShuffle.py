@@ -128,6 +128,7 @@ def _apply_doors(rom, lay):
 
 def _table_entries(lay):
     data = lay.data
+    slots = getattr(getattr(lay, "full", None), "slots", None) or {}   # "Full": Raum -> Platz
     # 2) Übergangstabelle für den ASM-Patch (siehe patches/bank3e.asm/doorshuffle.asm)
     EXIT_DIR = {"R": 0, "L": 1, "O": 2, "U": 3}  # Bewegungsrichtung beim Verlassen über diese Seite
 
@@ -182,7 +183,7 @@ def _table_entries(lay):
         else:
             center = max(0x10, min(0x90, center))
         flags = 1 if typ in ("key", "bomb") else 0
-        table += bytes([getattr(data, "MAP_ID", data.DUNGEON), lay.slot_room(src) & 0xFF, EXIT_DIR[s_src[2]],
+        table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(lay.slot_room(src), lay.slot_room(src)) & 0xFF, EXIT_DIR[s_src[2]],
                         lo, hi, lay.slot_grid_index(dst), center, flags])
     return table
 
@@ -193,57 +194,12 @@ TABLE_START = 0x2000   # $6000
 TABLE_SIZE = 0x2000    # bis $7FFF
 
 
-MINIBOSS_PORTAL_ROOM = {1: 0x111, 2: 0x128, 3: 0x145, 4: 0x164, 5: 0x193, 6: 0x1C5}
-
-
-def _apply_full(rom, plan):
-    """Door Shuffle "Full": neue Raster für D1-D6, Warps auf die neue Karte umschreiben, Miniboss-Portale."""
-    from doorshuffle.full import ENTRANCE_ROOM, ENTRANCE_ARRIVAL
-    grids = plan.grids()
-    host = plan.host_of_room()
-    # 1) Raster (Bank $14 ab $0220, 64 Bytes je Karte; 0 = leer)
-    for d, grid in grids.items():
-        base = 0x0220 + (d - 1) * 64
-        for i in range(64):
-            rom.banks[0x14][base + i] = 0
-        for i, room in grid.items():
-            rom.banks[0x14][base + i] = room & 0xFF
-    # 2) Warps (Treppen, Seitenansicht) zeigen auf die Karte, in der der Raum jetzt liegt
-    for room, d in sorted(host.items()):
-        re = RoomEditor(rom, room)
-        changed = False
-        for obj in re.objects:
-            if not isinstance(obj, ObjectWarp) or obj.warp_type == 0 or obj.map_nr > 5:
-                continue
-            if host.get(obj.room) == d:
-                if obj.map_nr != d - 1:
-                    obj.map_nr = d - 1
-                    changed = True
-            elif obj.room in ENTRANCE_ROOM.values():
-                # Warp zum Eingang (z.B. D2 126, Sauger): zum Eingang des neuen Dungeons
-                obj.map_nr = d - 1
-                obj.room = ENTRANCE_ROOM[d]
-                obj.target_x, obj.target_y = ENTRANCE_ARRIVAL
-                changed = True
-            else:
-                raise AssertionError(f"Warp in Raum {room:03X} führt nach {obj.room:03X}, der liegt nicht in D{d}")
-        if changed:
-            re.store(rom)
-    # 3) Miniboss-Portale (19:4201, je Karte zwei Räume: Eingang <-> Portal-Raum). Liegt kein Portal-Raum
-    #    im Dungeon, führt das Portal am Eingang zum Eingang selbst.
-    for d in range(1, 7):
-        rooms = [MINIBOSS_PORTAL_ROOM[d]] if host.get(MINIBOSS_PORTAL_ROOM[d]) == d else \
-            [r for r in MINIBOSS_PORTAL_ROOM.values() if host.get(r) == d]
-        rom.banks[0x19][0x0201 + (d - 1) * 2] = ENTRANCE_ROOM[d] & 0xFF
-        rom.banks[0x19][0x0202 + (d - 1) * 2] = (rooms[0] if rooms else ENTRANCE_ROOM[d]) & 0xFF
+MINIBOSS_PORTAL_ROOM = {1: 0x111, 2: 0x128, 3: 0x145, 4: 0x164, 5: 0x193, 6: 0x1C5, 7: 0x228, 8: 0x23F}
 
 
 def apply(rom, layouts):
     """layouts: Dungeon-Nummer -> DoorLayout. Bei "Basic" bleiben die Räume an ihrer Original-Position im
-    Raster, bei "Full" werden die Raster von D1-D6 neu geschrieben (siehe doorshuffle/full.py)."""
-    plans = {id(lay.full): lay.full for lay in layouts.values() if getattr(lay, "full", None) is not None}
-    for plan in plans.values():
-        _apply_full(rom, plan)
+    Raster, bei "Full" werden sie erst ganz am Ende umgelegt (patches/roomMix.py)."""
     table = bytearray()
     for nr, lay in sorted(layouts.items()):
         _apply_doors(rom, lay)

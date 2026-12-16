@@ -565,7 +565,9 @@ def _route_reach(data, lay, spec, items):
     (keine Treppe, kein Loch: dort lädt das Spiel neu), wenn nur die Bedingungen spec["free"] und `items` gehen?
     - Kugel: in der Hand gehen keine Items (werfen und mit Feder folgen / ablegen und Wand sprengen schon).
       Sie kann abgelegt werden; zum Umschalten der Schalterblöcke darf man ohne sie auch Treppen nehmen (walk_stairs).
-    - Drei Gleiche: nach dem Besiegen der Gegner bis zur Truhe kein Etagenwechsel, auch nicht zum Umschalten."""
+    - Drei Gleiche: nach dem Besiegen der Gegner bis zur Truhe kein Etagenwechsel, auch nicht zum Umschalten.
+    - Räume aus anderen Dungeons ("Full"): mit der Kugel nur, was man frei hin und zurück laufen kann."""
+    source = getattr(data, "SOURCE", {})
     ok = set(spec["free"]) | set(items)
 
     def allowed(req):
@@ -585,7 +587,9 @@ def _route_reach(data, lay, spec, items):
         for a, b, fwd, back in u["inner"]:
             for x, y, r in (((un, a), (un, b), fwd), ((un, b), (un, a), back)):
                 if r is not False:
-                    if (un, x[1], y[1]) not in drops:      # mit der Kugel in der Hand nicht hinunterspringen
+                    if spec.get("carry") and source.get(un, 7) != 7 and (fwd is False or back is False or peg_split(r)[1] is not None):
+                        pass
+                    elif (un, x[1], y[1]) not in drops:      # mit der Kugel in der Hand nicht hinunterspringen
                         add(route, x, y, r)
                     add(walk, x, y, r)
     for a, b, typ in lay.connections:

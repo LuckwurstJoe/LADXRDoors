@@ -13,7 +13,7 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 ### Door shuffle modes
 
 * **Basic**: The rooms of each dungeon are shuffled within that dungeon.
-* **Full**: The rooms of D1–D6 are mixed across those six dungeons, so a room from D3 can turn up in D5. D7, D8 and the Color Dungeon are shuffled like in Basic.
+* **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. Some rooms always stay in their own dungeon, such as the entrances, the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Keys, map and compass always count for the dungeon you are in.
 
 ### What the door shuffle takes care of
 
@@ -32,6 +32,8 @@ These overworld options are not available together with door shuffle and are hid
 The branch comes with a door tracker that runs in the browser. It shows the rooms of every dungeon with their numbered exits, and lets you note which exit leads where while you play.
 
 In the web UI the tracker is available at `/tracker/`.
+
+To use the autotracker with Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 
 ## Usage
 
@@ -63,6 +65,7 @@ To build the web UI as a static package for a web server:
 Important bits of this branch:
 * `doorshuffle/*.py`: Room data for each dungeon (exits, areas inside the rooms, requirements), layout generation and the logic for the shuffled doors. `doorshuffle/full.py` handles mixing rooms across dungeons.
 * `patches/doorShuffle.py` and `patches/bank3e.asm/doorshuffle.asm`: The ROM patches that redirect room transitions.
+* `patches/roomMix.py`: Moves rooms into other dungeons (Full): room data, identity of the moved rooms, colors and room-specific code.
 * `patches/dungeonGfx.py` and `patches/bank3e.asm/dungeongfx.asm`: Graphics of rooms in foreign dungeons (Full).
 * `patches/dungeonChecks.py` and `patches/bank3e.asm/dungeonchecks.asm`: The chest counter in the status window.
 

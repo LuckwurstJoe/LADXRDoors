@@ -13,13 +13,13 @@ def _requirements(options, world_setup, r, data, lay):
     nightmare = [NIGHTMARE_KEY0, NIGHTMARE_KEY1, NIGHTMARE_KEY2, NIGHTMARE_KEY3, NIGHTMARE_KEY4, NIGHTMARE_KEY5, NIGHTMARE_KEY6, NIGHTMARE_KEY7, NIGHTMARE_KEY8][nr]
     if nr == 0:   # Farb-Dungeon: zwei Minibosse, Boss-Zuordnung 8
         mb = None
-        mb_c1 = r.miniboss_requirements[world_setup.miniboss_mapping["c1"]]
-        mb_c2 = r.miniboss_requirements[world_setup.miniboss_mapping["c2"]]
         boss = r.boss_requirements[world_setup.boss_mapping[8]]
     else:
         mb = r.miniboss_requirements[world_setup.miniboss_mapping[nr - 1]]
-        mb_c1 = mb_c2 = None
         boss = r.boss_requirements[world_setup.boss_mapping[nr - 1]]
+    # Die beiden Minibosse des Farb-Dungeons (bei "Full" auch in anderen Dungeons)
+    mb_c1 = r.miniboss_requirements[world_setup.miniboss_mapping["c1"]]
+    mb_c2 = r.miniboss_requirements[world_setup.miniboss_mapping["c2"]]
     if options.logic == "casual":
         mapchest = AND(r.enemy_requirements["STALFOS_EVASIVE"], r.enemy_requirements["KEESE"])
         spiked = r.enemy_requirements["SPIKED_BEETLE"]

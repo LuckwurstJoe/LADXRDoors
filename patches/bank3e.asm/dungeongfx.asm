@@ -6,17 +6,19 @@
 ; richtige in 16 Häppchen zu je $40 Bytes nachgeladen (ein Häppchen pro Bild, Schreiben nur wenn VRAM frei).
 ;
 ; WRAM (unbenutzter Bereich $DD00-$DDD0):
-;   $DD80 geladener Kachelsatz (0-5), $FF = der von hMapId (nach einem vollständigen Laden durch das Spiel)
+;   $DD80 geladener Kachelsatz (0-7, 8 = Farb-Dungeon), $FF = der von hMapId (nach einem vollständigen Laden durch das Spiel)
 ;   $DD81 Kachelsatz, der gerade nachgeladen wird
 ;   $DD82 Häppchen 0-15, $FF = nichts zu tun
 ;
 ; Tabelle (gefüllt von patches/dungeonGfx.py, Kennung "DGFX"):
 ;   +4       1 = eingeschaltet (nur bei Door Shuffle "Full")
-;   +5       je Kachelsatz 0-5: Bank Boden/Wände, Seite Boden, Seite Wände, Bank Einrichtung, Seite Einrichtung
-;   +5+30    256 Bytes: Heimat-Kachelsatz je Raum $1xx (niedriges Byte), $FF = keiner (wie hMapId)
+;   +5       je Kachelsatz 0-8: Bank Boden/Wände, Seite Boden, Seite Wände, Bank Einrichtung, Seite Einrichtung
+;   +5+45    272 Bytes: Heimat-Kachelsatz je Raum $100-$31F, 4 Bit je Raum (gerade Räume unten), $F = keiner (wie hMapId)
 
 ; Nachgeladen wird nur die Einrichtung (Häppchen 12-15, z.B. Wandstatuen). Boden und Wände bleiben die des
-; aktuellen Dungeons (gewünscht).
+; aktuellen Dungeons (gewünscht). Ausnahme Farb-Dungeon (Satz 8): Seine Farbfelder liegen im letzten Viertel der
+; Bodenkacheln (Häppchen 3, Kacheln $1C-$1F), bei den anderen ist dort rissiger Boden. Dieses Häppchen kommt daher vom
+; Heimat-Dungeon, sobald der Farb-Dungeon beteiligt ist, sonst vom aktuellen Dungeon.
 
 DungeonGfxMainLoop:
         call DungeonSwitchBlockFix
@@ -147,18 +149,33 @@ DungeonGfxUpdate:
         and  a
         ret  z
         ldh  a, [$FFF7]      ; hMapId
-        cp   $06
+        ld   hl, DungeonGfxTable + 5 + 45 + 256   ; Farb-Dungeon: Räume $3xx
+        ld   c, $08          ; c = Kachelsatz des Dungeons
+        cp   $FF
+        jr   z, .group
+        cp   $08
         ret  nc
-        ld   c, a            ; c = Kachelsatz des Dungeons
+        ld   c, a
+        ld   hl, DungeonGfxTable + 5 + 45
+        cp   $06
+        jr   c, .group       ; D1-D6: Räume $1xx
+        ld   hl, DungeonGfxTable + 5 + 45 + 128   ; D7/D8: Räume $2xx
+.group:
 
         ; b = gewünschter Kachelsatz (Heimat des Raums)
         ldh  a, [$FFF6]      ; hMapRoom
+        srl  a               ; 2 Räume je Byte
         ld   e, a
         ld   d, $00
-        ld   hl, DungeonGfxTable + 5 + 30
         add  hl, de
+        ldh  a, [$FFF6]
+        rrca                 ; Carry = ungerader Raum (obere 4 Bit)
         ld   a, [hl]
-        cp   $06
+        jr   nc, .even
+        swap a
+.even:
+        and  $0F
+        cp   $09
         jr   c, .haveWanted
         ld   a, c
 .haveWanted:
@@ -174,13 +191,13 @@ DungeonGfxUpdate:
 .restart:
         ld   a, b
         ld   [$DD81], a
-        ld   a, $0C          ; erstes Häppchen (0 = auch Boden und Wände)
+        ld   a, $03          ; erstes Häppchen (0 = auch Boden und Wände)
         ld   [$DD82], a
         jr   .continue
 
 .idle:
         ld   a, [$DD80]
-        cp   $06
+        cp   $09
         jr   c, .haveLoaded
         ld   a, c            ; $FF (oder ungültig): der Satz von hMapId ist geladen
 .haveLoaded:
@@ -189,9 +206,25 @@ DungeonGfxUpdate:
         jr   .restart
 
 .continue:
+        ld   a, [$DD82]
+        cp   $03
+        ld   a, b
+        jr   nz, .copy
+        ; Häppchen 3: nur vom Heimat-Dungeon, wenn einer der beiden der Farb-Dungeon ist
+        cp   $08
+        jr   z, .copy
+        ld   a, c
+        cp   $08
+        jr   nz, .copy
+        ld   a, b
+.copy:
         call DungeonGfxStage
         ld   a, [$DD82]
         inc  a
+        cp   $04
+        jr   nz, .notFloor
+        ld   a, $0C          ; Wände auslassen
+.notFloor:
         ld   [$DD82], a
         cp   $10
         ret  nz
@@ -201,9 +234,8 @@ DungeonGfxUpdate:
         ld   [$DD80], a
         ret
 
-; Ein Häppchen ($40 Bytes) des Kachelsatzes [$DD81], Nummer [$DD82], ins VRAM kopieren
+; Ein Häppchen ($40 Bytes) des Kachelsatzes a, Nummer [$DD82], ins VRAM kopieren
 DungeonGfxStage:
-        ld   a, [$DD81]
         ld   c, a
         add  a, a
         add  a, a
@@ -292,4 +324,4 @@ DungeonGfxStage:
 
 DungeonGfxTable:
         db   $44, $47, $46, $58   ; "DGFX"
-        ds   1 + 30 + 256
+        ds   1 + 45 + 256 + 16

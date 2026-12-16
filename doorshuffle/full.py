@@ -1,25 +1,31 @@
-"""Door Shuffle "Full": Räume von D1-D6 werden auf diese sechs Dungeons verteilt.
+"""Door Shuffle "Full": Die Räume aller Dungeons (D1-D8 und Farb-Dungeon) werden auf diese neun Dungeons verteilt.
 
 Ein Raum, der in einen anderen Dungeon wandert, läuft dort unter dessen Karte (Schlüssel, Karte,
-Musik, Grafik), er wird in dessen 8x8-Raster eingetragen und normal per Scrollen erreicht.
+Musik, Grafik), er wird in dessen 8x8-Raster eingetragen und normal per Scrollen erreicht. Liegt der Dungeon in einer
+anderen Raumgruppe ($1xx, $2xx, $3xx), bekommt der Raum dort einen neuen Platz (patches/roomMix.py).
 
 - Eingang und Bossweg (Albtraumtür, Boss, Instrument) bleiben im eigenen Dungeon.
-- Räume, die über Treppen (Seitenansicht) verbunden sind, wandern zusammen als Block; ihre Warps
+- D7: 1F und 2F sind dabei. Fest bleiben 3F und 4F (das Spiel tauscht den Kern beim Einsturz aus), der Raum mit der Kugel
+  und die vier Säulenräume. Von der Kugel muss man ohne Etagenwechsel zu jeder Säule kommen, und von jeder Säule zu den
+  anderen (ROUTES in d7.py).
+- Räume, die über Treppen (Seitenansicht) oder Löcher verbunden sind, wandern zusammen als Block; ihre Warps
   werden auf die neue Karte umgeschrieben.
 - Miniboss-Portale führen immer zum Eingang des Dungeons, in dem der Raum liegt.
 - Die Anzahl der kleinen Schlüssel eines Dungeons ergibt sich aus den Schlössern, die in ihm landen.
 
-Danach wird für jeden der sechs Dungeons mit den zusammengesetzten Daten ganz normal ein Layout
+Danach wird für jeden Dungeon mit den zusammengesetzten Daten ganz normal ein Layout
 erzeugt (layout.generate_data).
 """
+import math
 import re
 from types import SimpleNamespace
 
-from . import d1, d2, d3, d4, d5, d6
+from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 from . import layout as L
 
-SOURCES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6}
-ENTRANCE_ROOM = {1: 0x117, 2: 0x136, 3: 0x152, 4: 0x17A, 5: 0x1A1, 6: 0x1D4}
+SOURCES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}   # 0 = Farb-Dungeon
+HOSTS = (1, 2, 3, 4, 5, 6, 7, 8, 0)
+ENTRANCE_ROOM = {1: 0x117, 2: 0x136, 3: 0x152, 4: 0x17A, 5: 0x1A1, 6: 0x1D4, 7: 0x20E, 8: 0x25D, 0: 0x312}
 ENTRANCE_ARRIVAL = (80, 124)   # wie beim Betreten von der Oberwelt
 
 # Seitenansicht-Räume (über Treppen erreicht): Zellen relativ zur linken oberen Ecke und die Räume,
@@ -41,6 +47,12 @@ SIDEVIEW = {
     6: [({(0, 0): 0x1D8, (1, 0): 0x1D9}, (0x1D2, 0x1C2)),
         ({(0, 0): 0x1DA, (1, 0): 0x1DB}, (0x1C3, 0x1BD)),
         ({(0, 0): 0x1DC, (1, 0): 0x1DD}, (0x1B9, 0x1BF))],
+    8: [({(0, 0): 0x260, (1, 0): 0x261}, (0x250, 0x239)),
+        ({(0, 0): 0x262, (1, 0): 0x263}, (0x251, 0x23B)),
+        ({(0, 0): 0x264, (1, 0): 0x265}, (0x243, 0x237)),
+        ({(0, 0): 0x266, (1, 0): 0x267}, (0x24B, 0x231)),
+        ({(0, 0): 0x268, (1, 0): 0x269}, (0x25E, 0x253)),
+        ({(0, 0): 0x26A, (1, 0): 0x26B}, (0x248, 0x25F))],
 }
 
 # Räume, die zusammen in einem Dungeon bleiben müssen (zusätzlich zu Treppen):
@@ -53,31 +65,41 @@ TOGETHER = [
 # Räume, die immer im eigenen Dungeon bleiben
 HOME_ROOMS = {
     0x1B0,   # D6: Ausgang zur Oberwelt (Truhe draußen); von dort kommt man wieder in Karte 5 hinein
+    0x23A, 0x23D,   # D8: Ausgänge nach draußen (Tal Tal)
+    0x214, 0x215, 0x216, 0x218, 0x219,   # D7: Kugel und Säulen
     0x126,   # D2: Sauger (nur in D2 auf Sprite-Platz 3) und ein weiterer Gegner bräuchten denselben Sprite-Platz
 }
 
-# Gegner, deren Sprite-Platz von der Karte abhängt (z.B. Spiney: in D4 Platz 2, sonst Platz 3), werden nach
-# den Regeln des Dungeons geladen, in dem der Raum liegt. Für entityData.SPRITE_DATA steht dafür ein Raum
-# aus diesem Dungeon.
-SPRITE_ROOM = {1: 0x101, 2: 0x121, 3: 0x141, 4: 0x161, 5: 0x181, 6: 0x1B1}
-
-
-def sprite_room_alias(layouts):
-    """Raum -> Raum-Nummer, nach der seine Sprites gewählt werden (nur Räume in einem fremden Dungeon)."""
-    plan = next((lay.full for lay in layouts.values() if getattr(lay, "full", None) is not None), None)
-    if plan is None:
-        return {}
-    src = {r: un.src for un in plan.units.values() for r in un.rooms}
-    for d, groups in SIDEVIEW.items():
-        for cells, _ in groups:
-            for r in cells.values():
-                src[r] = d
-    return {room: SPRITE_ROOM[d] for room, d in plan.host_of_room().items() if src.get(room, d) != d}
 # Zellen, die frei bleiben müssen, wenn ihr Original-Raum nicht mehr da ist
 # (D6: im Spiel fest eingebaute Schleife bei Rasterposition $1D nach oben)
-KEEP_EMPTY = {6: {(5, 3)}}
+# (D7: rechte Hälfte = 3F und 4F, beim Einsturz und beim Boss-Shuffle werden dort Räume verschoben)
+KEEP_EMPTY = {6: {(5, 3)}, 7: {(x, y) for x in range(4, 8) for y in range(8)}}
 
-REPAIR_ITERS = 1500   # Reparatur-Versuche je Layout (weniger als bei Basic: lieber neu würfeln)
+
+
+def group_of(dungeon):
+    """Raumgruppe eines Dungeons: $1xx, $2xx oder $3xx"""
+    return 3 if dungeon == 0 else 2 if dungeon in (7, 8) else 1
+
+
+# Räume, deren Gegner die Sprite-Kacheln der Eisenkugel (Platz 0) belegen: nicht nach D7, sonst sähe die Kugel dort falsch aus
+NO_BALL_SPRITE = {
+    0x107, 0x109, 0x10F, 0x110, 0x112, 0x113, 0x114, 0x116, 0x121, 0x123, 0x124, 0x126, 0x127, 0x129, 0x12C,
+    0x12E, 0x12F, 0x130, 0x132, 0x144, 0x147, 0x14E, 0x150, 0x153, 0x154, 0x157, 0x15B, 0x16B, 0x171, 0x172,
+    0x174, 0x175, 0x181, 0x183, 0x19A, 0x19D, 0x19F, 0x1B2, 0x1BB, 0x1BD, 0x1C2, 0x1C3, 0x1C8, 0x1C9, 0x1CA,
+    0x1CE, 0x1CF, 0x1D0, 0x1D5, 0x1D6, 0x232, 0x23A, 0x23E, 0x242, 0x243, 0x246, 0x248, 0x24B, 0x24D, 0x250,
+    0x256, 0x25A, 0x25C, 0x25F, 0x300, 0x303, 0x307, 0x30C, 0x311, 0x312}
+# Räume mit tiefem Wasser oder Lava: nicht nach D7, dort ginge die Kugel verloren
+NO_BALL_WATER = {
+    0x164, 0x165, 0x167, 0x168, 0x169, 0x16B, 0x16E, 0x16F, 0x171, 0x172, 0x173, 0x174, 0x175, 0x176, 0x177,
+    0x178, 0x179, 0x17A, 0x17B, 0x18D, 0x190, 0x19A, 0x19D, 0x19F, 0x1B6, 0x1BE, 0x1C6, 0x1CD, 0x234, 0x235,
+    0x238, 0x23A, 0x23B, 0x23C, 0x241, 0x247, 0x248, 0x249, 0x24A, 0x24F, 0x250, 0x256, 0x257, 0x258, 0x259, 0x301}
+# Schlüsselblöcke je Einheit, wenn mehrere Übergänge denselben Block beschreiben
+UNIT_LOCKS = {"21E": 1}
+
+ORDER = (0, 2, 1, 6, 3, 4, 8, 5, 7)   # Dungeons, bei denen es öfter nicht aufgeht, zuerst; D7 zuletzt, es rechnet am längsten (Kugelweg)
+DISTRIBUTE_ITERS = 200000
+REPAIR_ITERS = 400   # Reparatur-Versuche je Layout (weniger als bei Basic: lieber neu würfeln)
 SIZE_LOW = 0.8    # Raumanzahl eines Dungeons: mindestens 80 % ...
 SIZE_HIGH = 1.25  # ... und höchstens 125 % des Originals
 
@@ -111,9 +133,10 @@ class _Unit:
         self.rooms = set(u["cells"].values())
 
 
-def _load():
+def _load(hosts):
     units = {}
-    for src, data in SOURCES.items():
+    for src in hosts:
+        data = SOURCES[src]
         for uname, u in data.UNITS.items():
             un = _Unit(src, uname, u)
             units[un.name] = un
@@ -136,7 +159,10 @@ class _Blocks:
         def union(a, b):
             parent[find(a)] = find(b)
 
+        srcs = {un.src for un in units.values()}
         for src, data in SOURCES.items():
+            if src not in srcs:
+                continue
             for fl in data.FIXED_LINKS:
                 union(gname(src, fl[0][0]), gname(src, fl[1][0]))
         for grp in TOGETHER:
@@ -144,6 +170,8 @@ class _Blocks:
                 union(room_unit[grp[0]], room_unit[r])
         self.sideviews = []   # (src, cells, Einheit)
         for src, groups in SIDEVIEW.items():
+            if src not in srcs:
+                continue
             for cells, rooms in groups:
                 for r in rooms[1:]:
                     union(room_unit[rooms[0]], room_unit[r])
@@ -204,6 +232,11 @@ def _extra_keys(host):
     return base.KEYS - base.FIXED_LOCKS - base.MAX_KEY_DOORS
 
 
+def _locks(name, u):
+    """Schlüsselblöcke einer Einheit"""
+    return UNIT_LOCKS.get(name, sum(1 for e in u["inner"] if "LOCK" in (e[2], e[3])))
+
+
 def _block_info(units, names):
     """(Schlüsselblöcke, umwandelbare Ausgänge je Seite O/U/L/R ohne Wasser, Item-Plätze,
     Einheiten mit Schalterblöcken, Einheiten mit Kristallschalter)"""
@@ -213,7 +246,7 @@ def _block_info(units, names):
         un = units[n]
         data = SOURCES[un.src]
         water = set(getattr(data, "WATER_SLOTS", ())) | set(getattr(data, "EXTRA_EXITS", ()))
-        locks += sum(1 for e in un.u["inner"] if "LOCK" in (e[2], e[3]))
+        locks += _locks(n, un.u)
         spots += sum(1 for c in un.u["checks"] if c[1] in ("chest", "droppedkey", "hookshotdrop"))
         if any(isinstance(r, str) and r.startswith("PEGS") for e in un.u["inner"] for r in e[2:]):
             pegs += 1
@@ -225,25 +258,56 @@ def _block_info(units, names):
     return locks, conv, spots, pegs, switches
 
 
-def _distribute(blocks, rnd, iters=20000):
+def _barred(blocks):
+    """Dungeon -> Blöcke, die dort nicht hineindürfen.
+    Farb-Dungeon und D7: keine Blöcke mit Seitenansicht (D7 lädt dafür andere Kacheln, im Farb-Dungeon gibt es keine) und
+    keine Räume mit Miniboss-Portal.
+    Farb-Dungeon: keine Schalterblöcke (in 304 steht ein Kristallschalter, den die Logik nicht als Schalter zählt).
+    D7: keine Räume, in denen die Kugel falsch aussähe oder in tiefem Wasser oder Lava verschwinden könnte."""
+    result = {0: set(), 7: set()}
+    for b, names in blocks.members.items():
+        present = set(names)
+        units = [blocks.units[n] for n in names]
+        if any(sv[2] in present for sv in blocks.sideviews) or \
+                any(gname(un.src, p[0][0]) in present for un in units for p in SOURCES[un.src].PORTALS):
+            result[0].add(b)
+            result[7].add(b)
+        if any(isinstance(r, str) and r.startswith("PEGS") for un in units for e in un.u["inner"] for r in e[2:]):
+            result[0].add(b)
+        if any(un.rooms & (NO_BALL_SPRITE | NO_BALL_WATER) for un in units):
+            result[7].add(b)
+    return result
+
+
+def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS):
     """Ordnet jeden beweglichen Block einem Dungeon zu. Ziel: in jedem Dungeon gehen oben/unten und
     links/rechts (Land und Wasser getrennt) genau auf, und die Raumanzahl bleibt in den Grenzen."""
     units = blocks.units
-    vanilla = {d: sum(len(units[n].rooms) for n in units if units[n].src == d) for d in SOURCES}
-    lo = {d: round(vanilla[d] * SIZE_LOW) for d in SOURCES}
-    hi = {d: round(vanilla[d] * SIZE_HIGH) for d in SOURCES}
+    hosts = sorted({un.src for un in units.values()})
+    vanilla = {d: sum(len(units[n].rooms) for n in units if units[n].src == d) for d in hosts}
+    lo = {d: round(vanilla[d] * SIZE_LOW) for d in hosts}
+    hi = {d: round(vanilla[d] * SIZE_HIGH) for d in hosts}
+    # D7/D8 und der Farb-Dungeon liegen in eigenen Raumgruppen: dort müssen genau so viele Räume landen, wie Plätze frei werden
+    places = {d: vanilla[d] + sum(len(cells) for cells, _ in SIDEVIEW.get(d, ())) for d in hosts if group_of(d) != 1}
+    barred = _barred(blocks)
+
+    def allowed(b, d):
+        return d not in barred or b not in barred[d]
     vec = {b: _vector(units, blocks.members[b]) for b in blocks.members}
     info = {b: _block_info(units, blocks.members[b]) for b in blocks.members}
     size = {b: blocks.room_count(b) for b in blocks.members}
     movable = [b for b in blocks.members if b not in blocks.home]
     assign = {b: blocks.src(b) for b in blocks.home}
     for b in movable:
-        assign[b] = rnd.choice(list(SOURCES))
+        assign[b] = rnd.choice(hosts)
+        while not allowed(b, assign[b]):
+            assign[b] = rnd.choice(hosts)
 
     # Je Dungeon aufsummiert: Seiten-Überschuss (4), umwandelbare Ausgänge (4), Räume, Schlüsselblöcke, Item-Plätze,
-    # Räume mit Schalterblöcken, Räume mit Kristallschalter
+    # Räume mit Schalterblöcken, Räume mit Kristallschalter, Seitenansicht-Räume
     def block_row(b):
-        return vec[b] + info[b][1] + [size[b], info[b][0], info[b][2], info[b][3], info[b][4]]
+        return vec[b] + info[b][1] + [size[b], info[b][0], info[b][2], info[b][3], info[b][4],
+                                      sum(len(sv[1]) for sv in blocks.sideviews_of(b))]
     row = {b: block_row(b) for b in blocks.members}
 
     def host_cost(d, agg):
@@ -260,14 +324,15 @@ def _distribute(blocks, rnd, iters=20000):
         # Schalterblöcke nur in Dungeons mit Kristallschalter
         if pegs and not switches:
             short += 2
+        if d in places:
+            short += abs(n + agg[13] - places[d])
         return 10 * sum(abs(x) for x in v) + 3 * (max(0, lo[d] - n) + max(0, n - hi[d])) + 5 * short
 
     def plus(agg, b, sign):
         r = row[b]
         return [x + sign * y for x, y in zip(agg, r)]
 
-    hosts = list(SOURCES)
-    agg = {d: [0] * 13 for d in hosts}
+    agg = {d: [0] * 14 for d in hosts}
     for b, d in assign.items():
         agg[d] = plus(agg[d], b, 1)
     cost = {d: host_cost(d, agg[d]) for d in hosts}
@@ -278,7 +343,7 @@ def _distribute(blocks, rnd, iters=20000):
         if rnd.random() < 0.5:
             b = rnd.choice(movable)
             d_old, d_new = assign[b], rnd.choice(hosts)
-            if d_old == d_new:
+            if d_old == d_new or not allowed(b, d_new):
                 continue
             na = plus(agg[d_old], b, -1)
             nb = plus(agg[d_new], b, 1)
@@ -286,14 +351,15 @@ def _distribute(blocks, rnd, iters=20000):
         else:
             b, c = rnd.sample(movable, 2)
             d_old, d_new = assign[b], assign[c]
-            if d_old == d_new:
+            if d_old == d_new or not allowed(b, d_new) or not allowed(c, d_old):
                 continue
             na = plus(plus(agg[d_old], b, -1), c, 1)
             nb = plus(plus(agg[d_new], c, -1), b, 1)
             moves = [(b, d_new), (c, d_old)]
         ca, cb = host_cost(d_old, na), host_cost(d_new, nb)
         delta = ca + cb - cost[d_old] - cost[d_new]
-        if delta <= 0 or rnd.random() < 0.02:
+        # Schlechtere Schritte nach ihrer Größe zulassen
+        if delta <= 0 or rnd.random() < math.exp(-delta / 4):
             agg[d_old], agg[d_new] = na, nb
             cost[d_old], cost[d_new] = ca, cb
             total += delta
@@ -309,7 +375,7 @@ def _place(blocks, assign, rnd):
     units = blocks.units
     unit_pos = {}
     sv_pos = []
-    for d in SOURCES:
+    for d in sorted(set(assign.values())):
         used = set()
         todo = []
         for b, h in assign.items():
@@ -350,7 +416,8 @@ def _place(blocks, assign, rnd):
 # Original-Rasterposition der Seitenansicht-Gruppen (Schlüssel: kleinste Raum-Nummer der Gruppe)
 _SV_POS = {0x118: (5, 0), 0x11A: (5, 1), 0x13A: (3, 3), 0x13C: (3, 4), 0x13E: (3, 5), 0x1AA: (5, 0),
            0x11E: (0, 6), 0x15E: (0, 7), 0x1EF: (0, 3), 0x1A2: (0, 4), 0x1A4: (0, 5), 0x1A6: (0, 6),
-           0x1A8: (0, 7), 0x1D8: (0, 0), 0x1DA: (2, 0), 0x1DC: (4, 0)}
+           0x1A8: (0, 7), 0x1D8: (0, 0), 0x1DA: (2, 0), 0x1DC: (4, 0), 0x260: (0, 0), 0x262: (6, 0), 0x264: (1, 1),
+           0x266: (5, 1), 0x268: (1, 7), 0x26A: (5, 7)}
 
 
 def _merge(host, units, names, unit_pos):
@@ -359,6 +426,8 @@ def _merge(host, units, names, unit_pos):
     srcs = sorted({units[n].src for n in names})
     out = SimpleNamespace()
     out.DUNGEON = base.DUNGEON
+    if host == 0:
+        out.DUNGEON_NR, out.MAP_ID = base.DUNGEON_NR, base.MAP_ID
     out.ALL_CONNECTED = True
     out.REPAIR = any(getattr(SOURCES[s], "REPAIR", False) for s in srcs)
     out.REPAIR_ITERS = REPAIR_ITERS
@@ -375,7 +444,7 @@ def _merge(host, units, names, unit_pos):
         nu["checks"] = [(a, kind, room, _req(un.src, rq)) for a, kind, room, rq in u["checks"]]
         out.UNITS[n] = nu
         out.SOURCE[n] = un.src
-        fixed_locks += sum(1 for e in u["inner"] if "LOCK" in (e[2], e[3]))
+        fixed_locks += _locks(n, u)
     present = set(names)
 
     out.WIDTHS, out.SPAN_EXTEND, out.ARRIVAL_SHIFT = {}, {}, {}
@@ -415,6 +484,8 @@ def _merge(host, units, names, unit_pos):
             for room, v in getattr(d, attr, {}).items():
                 if room in rooms:
                     getattr(out, attr)[room] = v
+    if hasattr(base, "ROUTES"):   # D7: Wege ohne Etagenwechsel (Kugel, Drei Gleiche); diese Räume bleiben dort
+        out.ROUTES, out.DROPS = base.ROUTES, base.DROPS
     out.PEG_STATES = bool(out.SWITCHES) or any(
         isinstance(r, str) and r.startswith("PEGS")
         for n in names for e in out.UNITS[n]["inner"] for r in e[2:])
@@ -428,14 +499,16 @@ def _merge(host, units, names, unit_pos):
 class FullPlan:
     """Ergebnis der Verteilung: welcher Raum in welchem Dungeon an welcher Rasterposition liegt."""
 
-    def __init__(self, unit_pos, sv_pos, units):
+    def __init__(self, unit_pos, sv_pos, units, hosts=HOSTS):
+        self.hosts = hosts
+        self.slots = {}            # Raum -> Platz (siehe assign_slots)
         self.unit_pos = unit_pos   # Einheit -> (Dungeon, (x, y))
         self.sv_pos = sv_pos       # [(Dungeon, (x, y), {(dx, dy): Raum})]
         self.units = units
 
     def grids(self):
         """Dungeon -> {Rasterindex: Raum}"""
-        out = {d: {} for d in SOURCES}
+        out = {d: {} for d in self.hosts}
         for n, (d, (x, y)) in self.unit_pos.items():
             for (cx, cy), r in self.units[n].u["cells"].items():
                 out[d][(x + cx) + (y + cy) * 8] = r
@@ -448,28 +521,49 @@ class FullPlan:
         return {r: d for d, g in self.grids().items() for r in g.values()}
 
 
-def generate(rnd, attempts=200):
-    """Erzeugt Layouts für D1-D6. Rückgabe: {Dungeon: DoorLayout}; jedes Layout trägt .full (FullPlan)."""
-    units = _load()
+    def assign_slots(self):
+        """Räume, die in ihrer Raumgruppe bleiben, behalten ihre Nummer. Wer die Gruppe wechselt, bekommt den
+        Platz eines Raums, der die neue Gruppe verlässt."""
+        host = self.host_of_room()
+        self.slots = {r: r for r in host}
+        for group in (1, 2, 3):
+            coming = sorted(r for r, d in host.items() if group_of(d) == group and r >> 8 != group)
+            leaving = sorted(r for r, d in host.items() if group_of(d) != group and r >> 8 == group)
+            assert len(coming) == len(leaving), "Raumgruppen gehen nicht auf"
+            self.slots.update(zip(coming, leaving))
+
+
+def full_plan(layouts):
+    """FullPlan, wenn die Layouts von "Full" stammen, sonst None"""
+    return next((lay.full for lay in layouts.values() if getattr(lay, "full", None) is not None), None)
+
+
+def generate(rnd, attempts=400):
+    """Erzeugt Layouts für alle Dungeons. Rückgabe: {Dungeon: DoorLayout}; jedes Layout trägt .full (FullPlan)."""
+    units = _load(HOSTS)
     blocks = _Blocks(units)
     for attempt in range(attempts):
         assign = _distribute(blocks, rnd)
         if assign is None:
             continue
-        placed = _place(blocks, assign, rnd)
+        placed = None
+        for _ in range(20):
+            placed = _place(blocks, assign, rnd)
+            if placed is not None:
+                break
         if placed is None:
             continue
         unit_pos, sv_pos = placed
         plan = FullPlan(unit_pos, sv_pos, units)
+        plan.assign_slots()
         layouts = {}
         try:
-            for d in SOURCES:
-                names = [n for n in units if unit_pos[n][0] == d]
-                data = _merge(d, units, names, unit_pos)
+            for d in ORDER:
+                data = _merge(d, units, [n for n in units if unit_pos[n][0] == d], unit_pos)
                 lay = L.generate_data(rnd, data, d, attempts=60)
                 lay.full = plan
                 layouts[d] = lay
         except L.DoorShuffleFailed:
             continue
-        return layouts
+        return {d: layouts[d] for d in HOSTS}
     raise L.DoorShuffleFailed("Kein gültiges Full-Layout gefunden")

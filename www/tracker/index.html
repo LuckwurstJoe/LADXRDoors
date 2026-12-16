@@ -137,7 +137,7 @@ select.btn{padding:4px 6px}
   <div class="spacer"></div>
   <select class="btn" id="mode" data-it="modeTitle">
     <option value="basic">Basic</option>
-    <option value="full" data-i="modeFull">Full (D1–D6 gemischt)</option>
+    <option value="full" data-i="modeFull">Full (alle Dungeons)</option>
   </select>
   <select class="btn" id="labels" data-it="labelsTitle">
     <option value="nr" data-i="lblNr">Nummern (#)</option>
@@ -146,6 +146,7 @@ select.btn{padding:4px 6px}
   </select>
   <button class="btn" id="bSide" data-it="bSideT" data-i="bSide">Räume</button>
   <button class="btn" id="bAuto"><span style="color:#666">●</span> Autotracker</button>
+  <button class="btn" id="bRom" data-it="bRomT" style="display:none"></button>
   <button class="btn" id="bArrange" data-it="bArrangeT" data-i="bArrange">Anordnen</button>
   <button class="btn" id="bAutoArr" data-it="bAutoArrT" data-i="bAutoArr">Auto</button>
   <button class="btn" id="bFit" data-it="bFitT" data-i="bFit">Alles zeigen</button>
@@ -207,7 +208,10 @@ de:{
   rGone:x=>`${x} ist gerade nicht erreichbar.`,rNoTargets:"Kein erreichbares Ziel.",wayHere:"Hierher navigieren",reached:x=>`Ziel erreicht: ${x}`,notReachable:"gerade nicht erreichbar",roomTitle:r=>`Raum ${r}`,
   rWithItems:"Mit deinen Items vom Autotracker geprüft (Logik: normal).",rNoItems:"Ohne Item-Prüfung: Der Autotracker liefert gerade keine Items.",
 
-  modeFull:"Full (D1–D6 gemischt)",
+  modeFull:"Full (alle Dungeons)",
+  bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
+  romOk:"Raumzuordnung aus der ROM geladen.",romNoMix:"Das ist keine ROM mit Door Shuffle Full (oder eine aus einer älteren Version). Es wurde nichts übernommen.",
+  romNew:"Das ist ein anderer Seed als bisher. Den Stand von Full leeren und neu anfangen?",atNeedRom:"Full: bitte oben die gespielte ROM laden",
   labelsTitle:"Beschriftung der Ausgänge",lblNr:"Nummern (#)",lblSide:"Raum + Seite",lblNone:"ohne",
   modeTitle:"Door-Shuffle-Stufe",
   bSide:"Räume",bSideT:"Raumliste ein/aus (Tab)",
@@ -252,12 +256,13 @@ de:{
     <li><b>Rechtsklick</b> auf einen Ausgang: Türtyp markieren (Schlüsseltür, Bombenwand, Einbahn, Mauer …), Verbindung lösen, zum Ziel springen.</li>
     <li><b>Doppelklick</b> auf einen verbundenen Ausgang springt zum anderen Ende.</li>
     <li><b>Autotracker:</b> Läuft der <a href="https://github.com/kbranch/Magpie-LADX-Autotracker" target="_blank">Magpie-LADX-Autotracker</a> mit deinem Emulator, trägt der Tracker jeden Raumwechsel über einen Rand selbst ein und springt auf den Tab des Dungeons, den du betrittst. Link erscheint als grüner Punkt. Treppen, Gruben und Warps werden nicht eingetragen.</li>
+    <li><b>Full:</b> Räume aus anderen Raumgruppen laufen im Spiel unter einer fremden Nummer. Für den Autotracker daher einmal je Seed oben mit <b>ROM laden</b> die gespielte ROM öffnen. Der Tracker zeigt überall die Original-Nummern. Ohne Autotracker ist das nicht nötig.</li>
     <li><b>Weg zu Raum</b> (unten rechts, Taste <kbd>W</kbd>): Raumnummer tippen und ein Ziel aus der Liste wählen: einen Raum oder einen bestimmten Ausgang („10F links oben“). Die Liste zeigt nur, was du von deinem Standort (Link, sonst Eingang) mit deinen Items erreichst, inklusive getrennter Bereiche innerhalb eines Raums. Der Weg wird orange markiert und als Schrittliste gezeigt. Rechtsklick auf einen Ausgang oder einen Raum → „Hierher navigieren“ geht auch.</li>
     <li><b>Anordnen</b> (bzw. <b>Auto</b>: nach jeder neuen Verbindung von selbst) legt die Kacheln wie auf einer Karte zurecht, ohne Überlappungen.</li>
     <li>Linie anklicken löst die Verbindung. Kacheln ziehen zum Verschieben, Hintergrund ziehen zum Schwenken, Mausrad zum Zoomen.</li>
     <li><kbd>Esc</kbd> Auswahl abbrechen · <kbd>Strg+Z</kbd> rückgängig · <kbd>A</kbd> anordnen · <kbd>F</kbd> alles zeigen · <kbd>W</kbd> Weg suchen · <kbd>Tab</kbd> Raumliste</li>`,
   lgOpening:"Durchgang (fest)",lgShutter:"Gittertür (fest)",lgConv:"Tür, Typ gewürfelt",lgDrop:"Einstieg",
-  helpNote:"Nummern (#) wie im Spoiler-Log. Der Stand wird im Browser gespeichert (getrennt für Basic und Full).",
+  helpNote:"Nummern (#) wie im Spoiler-Log von Basic. Der Stand wird im Browser gespeichert (getrennt für Basic und Full).",
   helpGo:"Los geht's",aboutLink:"Über / Credits",close:"Schließen",
   aboutTitle:"Über den LADX Door Tracker",
   aboutBody:`<p>Ein visueller Tracker für den Door Shuffle in <a href="https://github.com/LuckwurstJoe/LADXR" target="_blank">LuckwurstJoe/LADXR</a>.</p>
@@ -280,7 +285,10 @@ en:{
   rGone:x=>`${x} is not reachable right now.`,rNoTargets:"No reachable target.",wayHere:"Navigate here",reached:x=>`Destination reached: ${x}`,notReachable:"not reachable right now",roomTitle:r=>`Room ${r}`,
   rWithItems:"Checked against your items from the autotracker (logic: normal).",rNoItems:"Items not checked: the autotracker is not sending items.",
 
-  modeFull:"Full (D1–D6 mixed)",
+  modeFull:"Full (all dungeons)",
+  bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
+  romOk:"Room mapping loaded from the ROM.",romNoMix:"This is not a ROM with door shuffle Full (or one from an older version). Nothing was changed.",
+  romNew:"This is a different seed than before. Clear the Full progress and start over?",atNeedRom:"Full: please load the ROM you are playing (button at the top)",
   labelsTitle:"Exit labels",lblNr:"Numbers (#)",lblSide:"Room + side",lblNone:"none",
   modeTitle:"Door shuffle level",
   bSide:"Rooms",bSideT:"Toggle room list (Tab)",
@@ -325,12 +333,13 @@ en:{
     <li><b>Right-click</b> an exit to mark the door type (key door, bombable wall, one-way, wall …), remove the connection or jump to the target.</li>
     <li><b>Double-click</b> a connected exit to jump to the other end.</li>
     <li><b>Autotracker:</b> while the <a href="https://github.com/kbranch/Magpie-LADX-Autotracker" target="_blank">Magpie LADX Autotracker</a> runs with your emulator, every room transition across an edge is recorded automatically, and the tracker switches to the tab of the dungeon you enter. Link shows up as a green dot. Stairs, pits and warps are not recorded.</li>
+    <li><b>Full:</b> rooms from other room groups run under a different number in the game. For the autotracker, open the ROM you are playing once per seed with <b>Load ROM</b> at the top. The tracker always shows the original numbers. Without the autotracker this is not needed.</li>
     <li><b>Path to room</b> (bottom right, key <kbd>W</kbd>): type a room number and pick a target from the list: a room or a specific exit (“10F left top”). The list only shows what you can reach from your position (Link, otherwise the entrance) with your items, including separate parts of a room. The path is highlighted in orange and listed step by step. Right-click an exit or a room → “Navigate here” works too.</li>
     <li><b>Arrange</b> (or <b>Auto</b>: after every new connection) lays the tiles out like a map, without overlaps.</li>
     <li>Click a line to remove the connection. Drag tiles to move them, drag the background to pan, use the mouse wheel to zoom.</li>
     <li><kbd>Esc</kbd> cancel selection · <kbd>Ctrl+Z</kbd> undo · <kbd>A</kbd> arrange · <kbd>F</kbd> show all · <kbd>W</kbd> find path · <kbd>Tab</kbd> room list</li>`,
   lgOpening:"Opening (fixed)",lgShutter:"Shutter door (fixed)",lgConv:"Door, type randomized",lgDrop:"Drop-in",
-  helpNote:"Numbers (#) match the spoiler log. Your progress is saved in the browser (separately for Basic and Full).",
+  helpNote:"Numbers (#) match the spoiler log of Basic. Your progress is saved in the browser (separately for Basic and Full).",
   helpGo:"Let's go",aboutLink:"About / credits",close:"Close",
   aboutTitle:"About the LADX Door Tracker",
   aboutBody:`<p>A visual tracker for the door shuffle in <a href="https://github.com/LuckwurstJoe/LADXR" target="_blank">LuckwurstJoe/LADXR</a>.</p>
@@ -383,6 +392,11 @@ function unitOf(key){return UNITS[key.split("|")[0]];}
 
 // ---------- Zustand ----------
 const prefs=load("ladx-door-tracker-prefs")||{mode:"basic",labels:"nr",side:true,help:true};
+try{   // Stufe "Mix" heißt jetzt "Full"
+  const old=localStorage.getItem("ladx-door-tracker-mix");
+  if(old){localStorage.setItem("ladx-door-tracker-full",old);localStorage.removeItem("ladx-door-tracker-mix");}
+}catch(e){}
+if(prefs.mode!=="basic"&&prefs.mode!=="full")prefs.mode="full";
 let S=null, pending=null, undo=[], hoverConn=null;
 function key(){return "ladx-door-tracker-"+prefs.mode;}
 function load(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
@@ -412,9 +426,10 @@ function migrate(){
 function D(nr){nr=nr??S.active;if(!S.dungeons[nr]){S.dungeons[nr]={tiles:{},conns:[],view:null,next:0};const ent=DUNG[nr].units.find(u=>u.entrance);if(ent)S.dungeons[nr].tiles[ent.id]={x:0,y:0};}return S.dungeons[nr];}
 function snap(){undo.push(JSON.stringify(S));if(undo.length>200)undo.shift();}
 function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());pending=null;save();renderAll();}
-function isFull(nr){return prefs.mode==="full"&&DUNG[nr].full;}
+// Nimmt der Dungeon am Raum-Pool teil? Bei Full alle
+function isFull(nr){return prefs.mode==="full"&&!!DUNG[nr];}
 function pool(nr){
-  if(isFull(nr)) return DATA.dungeons.filter(d=>d.full).flatMap(d=>d.units).filter(u=>!(u.src!==nr&&(u.entrance||u.boss)));
+  if(isFull(nr)) return DATA.dungeons.filter(d=>isFull(d.nr)).flatMap(d=>d.units).filter(u=>!(u.src!==nr&&(u.entrance||u.boss||u.fixed)));
   return DUNG[nr].units;
 }
 function placedElsewhere(uid,nr){for(const k in S.dungeons){if(+k!==nr&&S.dungeons[k].tiles[uid])return +k;}return null;}
@@ -441,6 +456,8 @@ function renderAll(){renderTabs();renderPool();renderTiles();renderLines();rende
   document.getElementById("mode").value=prefs.mode;document.getElementById("labels").value=prefs.labels;
   document.getElementById("side").classList.toggle("hidden",!prefs.side);stage.classList.toggle("full",!prefs.side);
   document.getElementById("bSide").classList.toggle("on",prefs.side);
+  const br=document.getElementById("bRom"),rl=!!mixRooms();br.style.display=prefs.mode==="full"?"":"none";
+  br.textContent=(rl?"✓ ":"")+tr("bRom");br.classList.toggle("on",prefs.mode==="full"&&!rl&&!!prefs.auto);
   document.getElementById("bAutoArr").classList.toggle("on",!!prefs.autoArrange);}
 
 function renderTabs(){
@@ -762,23 +779,28 @@ function routeSet(rname,ctx){
   const src=dg.nr,d=D(),lg=dg.logic,sp=lg.routes[rname];
   const has=it=>!ctx.items||(ctx.items[BASE_ITEM[it]||it]||0)>0;
   const ok=new Set(sp.free.map(x=>x==null?"":x));for(const it of sp.items)if(has(it))ok.add(it);
-  const placed=new Set(Object.keys(d.tiles).filter(id=>UNITS[id].src===src));
-  const inTab=a=>placed.has(dg.areaUnit[a.split("/")[0]]);
+  // Auch Räume aus anderen Dungeons zählen (Full). Mit der Kugel dort nur, was man frei hin und zurück laufen kann.
+  const placed=new Set(Object.keys(d.tiles)),srcs=new Set([src,...[...placed].map(id=>UNITS[id].src)]);
+  const unitOfArea={};for(const q of srcs){const g=DUNG[q];for(const un in g.areaUnit)if(placed.has(g.areaUnit[un])&&(q===src||!(un in unitOfArea)))unitOfArea[un]=g.areaUnit[un];}
+  const inTab=a=>a.split("/")[0] in unitOfArea;
   const route={},walk={};
   const add=(tbl,a,c,req)=>{if(req===false||!inTab(a)||!inTab(c))return;const st=pegOf(req),rest=req==null?"":String(req).replace(/^PEGS\d:?/,"");if(!ok.has(rest))return;
     for(const s of [0,1])if(st==null||st===s)(tbl[a+"|"+s]=tbl[a+"|"+s]||[]).push(c+"|"+s);};
-  const dropped=new Set(sp.drops||[]);   // mit der Kugel in der Hand nicht hinunterspringen
-  for(const [a,c,f,k] of lg.inner){if(!dropped.has(a+">"+c))add(route,a,c,f);add(walk,a,c,f);if(!dropped.has(c+">"+a))add(route,c,a,k);add(walk,c,a,k);}
+  const carry=(sp.drops||[]).length>0,dropped=new Set(sp.drops||[]);   // mit der Kugel in der Hand nicht hinunterspringen
+  const free=x=>x!==false&&(x==null||!String(x).replace(/^PEGS\d:?/,""));
+  for(const q of srcs)for(const [a,c,f,k] of DUNG[q].logic.inner){
+    const nein=carry&&q!==src&&(f===false||k===false);
+    if(!nein&&!(carry&&q!==src&&!free(f))&&!dropped.has(a+">"+c))add(route,a,c,f);add(walk,a,c,f);
+    if(!nein&&!(carry&&q!==src&&!free(k))&&!dropped.has(c+">"+a))add(route,c,a,k);add(walk,c,a,k);}
   for(const cn of d.conns){
     if(S.markers[cn.a]==="wall"||S.markers[cn.b]==="wall")continue;
-    const ua=unitOf(cn.a),ub=unitOf(cn.b);if(ua.src!==src||ub.src!==src)continue;
     const da=doorOf(cn.a),db=doorOf(cn.b);
     const req=S.markers[cn.a]==="key"||S.markers[cn.b]==="key"?"LOCK":S.markers[cn.a]==="bomb"||S.markers[cn.b]==="bomb"?"BOMB":null;
     if(!(S.markers[cn.b]==="oneway"||da.kind==="dropin")){add(route,da.area,db.area,req);add(walk,da.area,db.area,req);}
     if(!(S.markers[cn.a]==="oneway"||db.kind==="dropin")){add(route,db.area,da.area,req);add(walk,db.area,da.area,req);}
   }
-  if(sp.walkStairs)for(const [a,c,f,k,kind] of lg.fixed)if(kind==="stairs"){add(walk,a,c,f);add(walk,c,a,k);}
-  for(const a of lg.switches)for(const s of [0,1])(walk[a+"|"+s]=walk[a+"|"+s]||[]).push(a+"|"+(1-s));
+  if(sp.walkStairs)for(const q of srcs)for(const [a,c,f,k,kind] of DUNG[q].logic.fixed)if(kind==="stairs"){add(walk,a,c,f);add(walk,c,a,k);}
+  for(const q of srcs)for(const a of DUNG[q].logic.switches)if(inTab(a))for(const s of [0,1])(walk[a+"|"+s]=walk[a+"|"+s]||[]).push(a+"|"+(1-s));
   const bfs=st=>{const seen=new Set([st]),todo=[st];while(todo.length){const n=todo.pop();for(const m of walk[n]||[])if(!seen.has(m)){seen.add(m);todo.push(m);}}return seen;};
   const seen=new Set(),todo=[];for(const st of sp.start)if(inTab(st))todo.push(st+"|0",st+"|1");
   while(todo.length){const n=todo.pop();if(seen.has(n))continue;seen.add(n);
@@ -802,7 +824,9 @@ function buildGraph(){
     for(const un in dg.areaUnit)if(dg.areaUnit[un]===uid)for(const a of dg.logic.areas[un]||[])AU[u.src+"|"+un+"/"+a]=uid;}
   const pegs=src=>DUNG[src].logic.pegs,states=src=>pegs(src)?[0,1]:[0];
   const add=(sa,a,sb,b,src,req,w,info)=>{
-    if(req===false)return;if(!AU[sa+"|"+a]||!AU[sb+"|"+b])return;
+    if(req===false)return;
+    if(isFull(tab)&&/^(PEGS\d:)?LOCK$/.test(String(req)))src=tab;   // Schlüsselblock im fremden Raum: Schlüssel dieses Dungeons
+    if(!AU[sa+"|"+a]||!AU[sb+"|"+b])return;
     const pk=pegOf(req);
     for(const st of states(sa)){if(pk!=null&&pk!==st)continue;
       const tst=pegs(sb)?(pegs(sa)?st:0):0;
@@ -977,13 +1001,16 @@ function atConnect(){
 }
 // Zu welchem Dungeon-Tab gehört ein Raum? Liegt er schon irgendwo, dort; sonst Eingang = eigener Dungeon;
 // bei Full liegen gewanderte Räume in dem Dungeon, dessen Eingang man zuletzt betreten hat.
-function dungeonFor(uid){
+function dungeonFor(uid,slot){
   const t=tabOf(uid);if(t!=null)return t;
   const u=UNITS[uid];
   if(u.entrance)return u.src;
-  if(prefs.mode==="full"&&DUNG[u.src].full){
-    if(AT.dungeon!=null&&DUNG[AT.dungeon]&&DUNG[AT.dungeon].full)return AT.dungeon;
-    if(DUNG[S.active].full)return S.active;
+  if(isFull(u.src)){
+    // Die Platz-Nummer verrät die Raumgruppe: $1xx D1-D6, $2xx D7/D8, $3xx Farb-Dungeon
+    if(slot>=0x300)return 0;
+    const ok=n=>n!=null&&DUNG[n]&&+n!==0&&(slot==null||(+n>=7)===(slot>=0x200));
+    if(ok(AT.dungeon))return AT.dungeon;
+    if(ok(S.active))return S.active;
   }
   return u.src;
 }
@@ -1007,9 +1034,42 @@ function pickDoor(p,side){
   }
   return best;
 }
+// ---------- Full: Platz-Nummer im Spiel -> Original-Raum ----------
+// Eine ROM mit Full führt zu jedem Platz Buch, welcher Raum darin liegt (Bank $3C, romTables.RoomOverflow).
+const MIXKEY="ladx-door-tracker-mixrooms";let MIXR;
+function mixRooms(){if(MIXR===undefined)MIXR=load(MIXKEY);return MIXR;}
+function readMixRooms(b){
+  if(b.length<0x100000||b[0xE0]!==0x3E||b[0xE1]!==0x3C)return null;
+  const t=0x3C*0x4000+0x2C00,c=0x3C*0x4000+0x3060,out={};let n=0;
+  const put=(slot,low,map)=>{if(map===0xFE)return true;
+    if(map!==0xFF&&map>7)return false;
+    const room=(map===0xFF?0x300:map>=6?0x200:0x100)+low;n++;if(room!==slot)out[slot]=room;return true;};
+  for(let i=0;i<0x200;i++)if(!put(0x100+i,b[t+i],b[t+0x200+i]))return null;
+  for(let i=0;i<0x16;i++)if(!put(0x300+i,b[c+i],b[c+0x20+i]))return null;
+  // Es wird immer getauscht: jeder Raum genau einmal
+  const v=Object.values(out);if(n<200||!v.length||new Set(v).size!==v.length||!v.every(x=>out[x]!==undefined))return null;
+  return out;
+}
+function setMixRooms(m){
+  const old=mixRooms(),other=old&&JSON.stringify(old)!==JSON.stringify(m);
+  if(prefs.mode!=="full"){save();prefs.mode="full";loadState();}
+  if(other&&Object.values(S.dungeons).some(d=>d.conns.length)&&confirm(tr("romNew"))){snap();S=fresh();pending=null;}
+  MIXR=m;try{localStorage.setItem(MIXKEY,JSON.stringify(m));}catch(e){}
+  AT.last=null;AT.cur=null;AT.dungeon=null;ROUTE=null;RQ.value="";lastRouteKey=null;
+  if(AT.state==="err"&&AT.tk==="atNeedRom")atSet("wait","atWaiting");
+  save();renderAll();toast(tr("romOk"));
+  if(AT.ws&&AT.ws.readyState===1)AT.ws.send(JSON.stringify({type:"sendFull"}));
+}
+function loadRomFile(f){f.arrayBuffer().then(a=>{const m=readMixRooms(new Uint8Array(a));if(m)setMixRooms(m);else alert(tr("romNoMix"));}).catch(()=>alert(tr("importFail")));}
 function onLocation(room,x,y){
+  const slot=room;
+  if(prefs.mode==="full"){
+    const mr=mixRooms();
+    if(!mr){if(AT.tk!=="atNeedRom")atSet("err","atNeedRom");return;}
+    if(mr[room]!==undefined)room=mr[room];
+  }
   const r=room.toString(16).toUpperCase().padStart(3,"0"),info=ROOMS[r]||null;
-  const prev=AT.last,now={r,x,y,info};AT.last=now;
+  const prev=AT.last,now={r,x,y,info,slot};AT.last=now;
   atSet("ok","atRoom",r);
   const changed=!prev||prev.r!==r;
   if(changed&&prev){
@@ -1035,7 +1095,7 @@ function onLocation(room,x,y){
   if(info&&prev&&!prev.info&&prefs.peg){prefs.peg=0;save();lastRouteKey=null;}
   AT.cur=info?{...info,x,y}:null;
   if(changed&&info){
-    const tab=dungeonFor(info.uid);AT.dungeon=tab;
+    const tab=dungeonFor(info.uid,slot);AT.dungeon=tab;
     if(tab!==S.active){S.active=tab;pending=null;ROUTE=null;RQ.value="";lastRouteKey=null;D(tab);save();renderAll();}
     if(D().tiles[info.uid])ensureVisible(info.uid);
   }
@@ -1054,7 +1114,7 @@ function autoLink(p,c){
   if(!dA)return tr("logNoDoor",p.r+" "+SIDE[sA]);if(!dB)return tr("logNoDoor",c.r+" "+SIDE[sB]);
   const ua=p.info.uid,ub=c.info.uid;
   let tab=tabOf(ua);if(tab==null)tab=tabOf(ub);
-  if(tab==null)tab=dungeonFor(ua);
+  if(tab==null)tab=dungeonFor(ua,p.slot);
   if(!DUNG[tab])return "?";
   const d=D(tab),ex=S.dungeons[tab].conns.find(x=>x.a===dA.key||x.b===dA.key);
   if(ex&&partner(ex,dA.key)===dB.key)return tr("logKnown",exitName(dA)+" ↔ "+exitName(dB));   // schon eingetragen
@@ -1285,6 +1345,7 @@ document.getElementById("bFit").onclick=()=>fit();
 document.getElementById("bArrange").onclick=()=>arrange();
 document.getElementById("bAutoArr").onclick=()=>{prefs.autoArrange=!prefs.autoArrange;save();renderAll();if(prefs.autoArrange)arrange({nofit:true});};
 document.getElementById("bAuto").onclick=atToggle;
+document.getElementById("bRom").onclick=()=>{const i=document.createElement("input");i.type="file";i.accept=".gbc,.gb";i.onchange=()=>{if(i.files[0])loadRomFile(i.files[0]);};i.click();};
 document.getElementById("bUndo").onclick=doUndo;
 document.getElementById("filter").oninput=renderPool;
 const RQ=document.getElementById("routeQ");
@@ -1299,7 +1360,8 @@ RQ.onkeydown=e=>{
   else if(e.key==="Enter"&&n){e.preventDefault();setRoute(box._items[routeSel]);RQ.blur();}
 };
 document.getElementById("labels").onchange=e=>{prefs.labels=e.target.value;save();renderDoors();};
-document.getElementById("mode").onchange=e=>{save();prefs.mode=e.target.value;loadState();save();renderAll();};
+document.getElementById("mode").onchange=e=>{save();prefs.mode=e.target.value;loadState();AT.last=null;AT.cur=null;AT.dungeon=null;ROUTE=null;RQ.value="";lastRouteKey=null;
+  if(AT.tk==="atNeedRom")atSet("wait","atWaiting");save();renderAll();};
 document.getElementById("bMore").onclick=e=>{
   const r=e.target.getBoundingClientRect();
   openMenu(r.left,r.bottom+4,
@@ -1315,8 +1377,8 @@ document.getElementById("bMore").onclick=e=>{
       if(a==="ra"&&confirm(tr("cfResetAll"))){snap();const act=S.active;S=fresh();S.active=act;pending=null;save();renderAll();fit();}
       if(a==="ab")about(true);
       if(a==="lg")showLog(true);
-      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
-      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode;}S=o.state||o;migrate();pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
+      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S,...(prefs.mode==="full"&&mixRooms()?{mixRooms:mixRooms()}:{})},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
+      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode==="basic"?"basic":"full";}if(o.mode==="mix")o.mode="full";S=o.state||o;migrate();if(o.mode==="full"&&o.mixRooms){MIXR=o.mixRooms;try{localStorage.setItem(MIXKEY,JSON.stringify(MIXR));}catch(e){}}pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
     });
 };
 window.addEventListener("resize",()=>applyView());

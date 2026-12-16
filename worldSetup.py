@@ -278,6 +278,8 @@ class WorldSetup:
                 # Die Räume aller Dungeons werden auf alle Dungeons verteilt
                 import doorshuffle.full
                 self.door_layouts.update(doorshuffle.full.generate(rnd))
+                # Die Minibossräume sind untereinander getauscht, der Miniboss selbst gehört aber zum Dungeon
+                self.miniboss_mapping = doorshuffle.full.miniboss_mapping(self.door_layouts, self.miniboss_mapping)
             for dungeon in doorshuffle.layout.SUPPORTED:
                 if dungeon not in self.door_layouts:
                     self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon)

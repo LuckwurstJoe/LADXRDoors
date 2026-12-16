@@ -10,6 +10,9 @@ anderen Raumgruppe ($1xx, $2xx, $3xx), bekommt der Raum dort einen neuen Platz (
   anderen (ROUTES in d7.py).
 - Räume, die über Treppen (Seitenansicht) oder Löcher verbunden sind, wandern zusammen als Block; ihre Warps
   werden auf die neue Karte umgeschrieben.
+- Minibossräume mit Portal werden nur 1:1 untereinander getauscht: Jeder Dungeon von D1-D8 hat genau einen. In D7 bleibt
+  der eigene (3F), die beiden Minibossräume des Farb-Dungeons (ohne Portal) bleiben dort. Der
+  Miniboss selbst wandert nicht mit: Jeder Dungeon behält seinen (siehe miniboss_mapping).
 - Miniboss-Portale führen immer zum Eingang des Dungeons, in dem der Raum liegt.
 - Die Anzahl der kleinen Schlüssel eines Dungeons ergibt sich aus den Schlössern, die in ihm landen.
 
@@ -68,7 +71,10 @@ HOME_ROOMS = {
     0x23A, 0x23D,   # D8: Ausgänge nach draußen (Tal Tal)
     0x214, 0x215, 0x216, 0x218, 0x219,   # D7: Kugel und Säulen
     0x126,   # D2: Sauger (nur in D2 auf Sprite-Platz 3) und ein weiterer Gegner bräuchten denselben Sprite-Platz
+    0x303, 0x30C,   # Farb-Dungeon: seine beiden Minibosse
 }
+# Minibossräume mit Portal: genau einer je Dungeon (D7: 228 liegt auf 3F und bleibt dort)
+MINIBOSS_ROOMS = {0x111, 0x128, 0x145, 0x164, 0x193, 0x1C5, 0x23F}
 
 # Zellen, die frei bleiben müssen, wenn ihr Original-Raum nicht mehr da ist
 # (D6: im Spiel fest eingebaute Schleife bei Rasterposition $1D nach oben)
@@ -298,6 +304,13 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS):
     size = {b: blocks.room_count(b) for b in blocks.members}
     movable = [b for b in blocks.members if b not in blocks.home]
     assign = {b: blocks.src(b) for b in blocks.home}
+    # Minibossräume tauschen nur untereinander, so bleibt es bei einem je Dungeon
+    minibosses = [b for b in movable if any(units[n].rooms & MINIBOSS_ROOMS for n in blocks.members[b])]
+    assert len(minibosses) == len(MINIBOSS_ROOMS)
+    miniboss_hosts = [blocks.src(b) for b in minibosses]
+    rnd.shuffle(miniboss_hosts)
+    assign.update(zip(minibosses, miniboss_hosts))
+    movable = [b for b in movable if b not in minibosses]
     for b in movable:
         assign[b] = rnd.choice(hosts)
         while not allowed(b, assign[b]):
@@ -340,7 +353,8 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS):
     for _ in range(iters):
         if total == 0:
             return assign
-        if rnd.random() < 0.5:
+        step = rnd.random()
+        if step < 0.5:
             b = rnd.choice(movable)
             d_old, d_new = assign[b], rnd.choice(hosts)
             if d_old == d_new or not allowed(b, d_new):
@@ -349,7 +363,7 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS):
             nb = plus(agg[d_new], b, 1)
             moves = [(b, d_new)]
         else:
-            b, c = rnd.sample(movable, 2)
+            b, c = rnd.sample(minibosses if step > 0.98 else movable, 2)
             d_old, d_new = assign[b], assign[c]
             if d_old == d_new or not allowed(b, d_new) or not allowed(c, d_old):
                 continue
@@ -536,6 +550,15 @@ class FullPlan:
 def full_plan(layouts):
     """FullPlan, wenn die Layouts von "Full" stammen, sonst None"""
     return next((lay.full for lay in layouts.values() if getattr(lay, "full", None) is not None), None)
+
+
+def miniboss_mapping(layouts, mapping):
+    """Die Zuordnung in worldSetup gilt je Raum (0 = 111 in D1 ...). Hier so umgestellt, dass jeder Dungeon den Miniboss
+    behält, den er ohne "Full" hätte (normal seinen eigenen, sonst den von der Option "Miniboss shuffle" gewählten),
+    egal welcher Minibossraum bei ihm liegt. Logik und Patches richten sich beide nach dieser Zuordnung."""
+    from patches.enemies import MINIBOSS_ROOMS as ROOMS
+    host = full_plan(layouts).host_of_room()
+    return {key: mapping[host[ROOMS[key]] - 1] if isinstance(key, int) else name for key, name in mapping.items()}
 
 
 def generate(rnd, attempts=400):

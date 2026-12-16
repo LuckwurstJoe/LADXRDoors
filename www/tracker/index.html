@@ -825,7 +825,7 @@ function buildGraph(){
   const pegs=src=>DUNG[src].logic.pegs,states=src=>pegs(src)?[0,1]:[0];
   const add=(sa,a,sb,b,src,req,w,info)=>{
     if(req===false)return;
-    if(isFull(tab)&&/^(PEGS\d:)?LOCK$/.test(String(req)))src=tab;   // Schlüsselblock im fremden Raum: Schlüssel dieses Dungeons
+    if(isFull(tab)&&/^(PEGS\d:)?(LOCK|MINIBOSS)$/.test(String(req)))src=tab;   // im fremden Raum: Schlüssel und Miniboss dieses Dungeons
     if(!AU[sa+"|"+a]||!AU[sb+"|"+b])return;
     const pk=pegOf(req);
     for(const st of states(sa)){if(pk!=null&&pk!==st)continue;

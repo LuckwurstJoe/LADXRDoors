@@ -144,6 +144,8 @@ def _patch_checks(rom, moves):
     if addr >= 0:
         bank[addr + 1] = overflow.HRAM_ROOM & 0xFF
 
+    _patch_miniboss_defeated(rom, id_room, id_map)
+
     # Feste Adressen im Raum-Status ($D900 + Raum): (Bank, von, bis, Befehl, Raum)
     for bank_nr, start, end, opcode, room in (
             (0x03, 0x0F58, 0x0F5B, 0xFA, 0x169), (0x03, 0x248F, 0x24B7, 0x21, 0x169),
@@ -154,6 +156,26 @@ def _patch_checks(rom, moves):
         slot = moves.get(room, room)
         status = 0xDDE0 + (slot & 0xFF) if slot >= 0x300 else 0xD800 + slot
         bank[addr + 1], bank[addr + 2] = status & 0xFF, status >> 8
+
+
+def _patch_miniboss_defeated(rom, id_room, id_map):
+    """Manche Minibosse vermerkt das Original in den hinteren Dungeons nicht als besiegt, weil sie dort nur als
+    Wiederholung vorkommen: Gohma und Dodongo ab D6, Hinox, Cue Ball und Smasher ab D7, Rolling Bones in D8. Liegt ein
+    Minibossraum von dort jetzt anderswo, bliebe damit der Teleporter aus. Daher nach dem Original-Raum fragen:
+    Nur die Wiederholungen selbst (Dodongo 1C7/23D, Hinox 21B/24E, Cue Ball 238, Smasher 25B,
+    Rolling Bones 254) bleiben ausgenommen."""
+    rom.banks[0x06][0x2CC4:0x2CC9] = bytes([0xF0, id_room, 0xFE, 0x54, 0xC8])
+    for bank_nr, addr, map_reg, first, rooms in ((0x05, 0x3ECC, id_map, 0x05, (0xC7, 0x3D)),
+                                                 (0x06, 0x1355, 0xF7, 0x06, (0x1B, 0x4E, 0x38, 0x5B))):
+        bank = rom.banks[bank_nr]
+        assert bank[addr:addr + 5] == bytes([0xF0, map_reg, 0xFE, first, 0xD0]), f"Miniboss-Abfrage {bank_nr:02X}"
+        code = bytes([0xF0, id_map, 0xFE, 0x15, 0xC8, 0xFE, 0x16, 0xC8,   # Moblin-Höhle, Armos-Tempel: wie im Original nicht vermerken
+                      0xF0, id_room]) + b"".join(bytes([0xFE, room, 0xC8]) for room in rooms) + b"\xC9"
+        if any(bank[0x4000 - len(code):]):
+            continue   # belegt (evilshop.py): dann bleibt es bei der Abfrage des Originals
+        bank[0x4000 - len(code):] = code
+        stub = 0x8000 - len(code)
+        bank[addr:addr + 5] = bytes([0xCD, stub & 0xFF, stub >> 8, 0xC8, 0x00])   # call stub / ret z
 
 
 TILESET_COLOR = 0x1E    # Raum-Kachelsatz der meisten Farb-Dungeon-Räume (im Original: feste Adresse ColorDungeonTiles + $200)

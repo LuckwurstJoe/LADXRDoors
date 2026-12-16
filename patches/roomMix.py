@@ -162,6 +162,7 @@ ATTR_CODE = 0x3199      # Bank $1A, frei bis zum Ende
 ATTR_FOREIGN = 0x3F10   # Bank $23, frei: Farben der Objekte $50-$66 für Räume anderer Dungeons im Farb-Dungeon
 PALETTE_CODE = 0x3E80   # Bank $21, frei bis zum Ende
 PALETTE_UNKNOWN_E = 0xDDD5
+BOSS_SIDEVIEW = (0x1EF, 0x1FF, 0x2E8, 0x2F8)
 PALETTE_TABLE = 0x123A  # Bank $21: Karte, Raum, Richtung, Palette ($2D Einträge, siehe _fix_room_palettes)
 PALETTE_KEEP = 5        # so viele davon bleiben, dahinter liegt die Liste der Räume mit eigenen Sprite-Farben
 PALETTE_DIRTY = 0xDD8E  # 1 = Palette 0/7 sind gerade die eines Farb-Dungeon-Raums
@@ -569,7 +570,10 @@ def apply_plan(rom, plan):
         if d is not None and (room in ENTRANCE_ROOM.values() or room == 0x174) and host.get(room) not in (None, d):
             return ENTRANCE_ROOM[d], map_of(d), ENTRANCE_ARRIVAL   # zum Eingang des Dungeons, in dem der Raum jetzt liegt
         if room in host:
-            assert d is None or host[room] == d, f"Warp in Raum {source:03X} führt nach {room:03X}, der liegt nicht in D{d}"
+            # Boss-Shuffle: Angler Fish (1EF/1FF) und Evil Eagle (2E8/2F8) kämpfen in ihrer eigenen Seitenansicht. Aus dem
+            # Bossraum eines anderen Dungeons führt dann ein Warp auf die Karte von D4/D7 und von dort wieder zurück.
+            boss = source in BOSS_SIDEVIEW or room in BOSS_SIDEVIEW
+            assert d is None or host[room] == d or boss, f"Warp in Raum {source:03X} führt nach {room:03X}, der liegt nicht in D{d}"
             return plan.slots[room], map_of(host[room]), None
         return None
     _move(rom, moves, target)
@@ -745,6 +749,8 @@ def grid_positions(rom):
     for map_nr in DUNGEON_MAPS:
         for index in range(64):
             low = bank[grid_addr(map_nr) + index]
+            if map_nr == COLOR_MAP and low == 0xFF:   # leeres Feld, wenn die Bosse gemischt sind (patches/enemies.py)
+                continue
             if low or (map_nr == COLOR_MAP and index == 25):   # Platz 300 hat die Nummer 0
                 result.setdefault(_group_of_map(map_nr) | low, (map_nr, index))
     return result

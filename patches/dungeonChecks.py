@@ -17,6 +17,7 @@ _MASKS = {
     "HeartContainer": 0x20,  # Herzcontainer im Bossraum: setzt beim Aufheben ROOM_STATUS_EVENT_2 (bank3: HeartContainerEntityHandler)
     "OwlStatue": 0x20,       # owl.asm: set 5
     "TunicFairy": 0x10,      # tunicFairy.py: $DDE1 or $10 (beide Items auf einmal)
+    "Instrument": 0x10,      # nur wenn die Instrumente gemischt werden (sonst liegt dort fest das Instrument), bank3 5EF6: or $10
 }
 TABLE_SIZE = 0x180
 KEY_TABLE_SIZE = 9
@@ -61,6 +62,8 @@ def build_table(logic):
         mask = _MASKS.get(type(ii).__name__)
         if dungeon is None or mask is None or not isinstance(ii.room, int):
             continue
+        if type(ii).__name__ == "Instrument" and list(ii.OPTIONS) == [f"INSTRUMENT{dungeon}"]:
+            continue   # Instrumente nicht gemischt: kein Item-Platz
         index = 8 if dungeon == 0 else dungeon - 1   # hMapId 0-7, Farb-Dungeon = 8
         per_dungeon[index].append((ii.room & 0xFF, mask | _group(ii.room)))
     data = bytearray()

@@ -12,9 +12,9 @@ from assembler import ASM
 _MASKS = {
     "Chest": 0x10,
     "DungeonChest": 0x10,
-    "DroppedKey": 0x10,      # auch Fanghaken-Drop und Herzcontainer (werden wie fallende Schlüssel behandelt)
+    "DroppedKey": 0x10,      # auch Fanghaken-Drop
     "HookshotDrop": 0x10,
-    "HeartContainer": 0x10,
+    "HeartContainer": 0x20,  # Herzcontainer im Bossraum: setzt beim Aufheben ROOM_STATUS_EVENT_2 (bank3: HeartContainerEntityHandler)
     "OwlStatue": 0x20,       # owl.asm: set 5
     "TunicFairy": 0x10,      # tunicFairy.py: $DDE1 or $10 (beide Items auf einmal)
 }

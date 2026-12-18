@@ -528,11 +528,32 @@ def _nightmare_spots(data, lay):
                if any(n in reach for n in _nodes(data, uname, c[0])) and c[1] in KEY_SPOTS)
 
 
+def _door_areas(data):
+    """Bereiche mit mindestens einer Tür (ohne EXTRA_EXITS): Sie müssen alle erreichbar sein, sonst gibt es Räume
+    oder Raumteile, die man nie sieht, und Türen, die nirgends hinführen (z.B. zwei Ausgänge eines abgetrennten
+    Raumteils, die beide in denselben Nachbarraum führen)."""
+    cache = getattr(data, "_door_areas_cache", None)
+    if cache is None:
+        extra = set(getattr(data, "EXTRA_EXITS", ()))
+        cache = sorted({(un, s[5]) for un, u in data.UNITS.items() for s in u["slots"] if s[0] not in extra})
+        try:
+            data._door_areas_cache = cache
+        except (AttributeError, TypeError):
+            pass
+    return cache
+
+
+def _unseen(data, full):
+    return sum(1 for un, area in _door_areas(data) if not any(n in full for n in _nodes(data, un, area)))
+
+
 def _valid(data, lay):
     # Alles muss mit allen Items erreichbar sein, und von überall muss man zum Eingang zurückkommen
     # (keine Sackgassen hinter Einbahn-Türen)
-    # Bereiche ohne Checks (z.B. kleine Nischen) müssen nicht erreichbar sein, aber wenn, dann mit Rückweg.
+    # Bereiche ohne Checks (z.B. kleine Nischen) müssen auch erreichbar sein, sobald sie eine Tür haben, und mit Rückweg.
     full = _reachable(data, lay, True)
+    if _unseen(data, full):
+        return False
     back = _reachable(data, lay, True, reverse=True, flags=_flags_in(data, full))
     for uname, u in data.UNITS.items():
         needed = {c[0] for c in u["checks"]} | set(getattr(data, "REQUIRED_AREAS", {}).get(uname, []))
@@ -751,7 +772,7 @@ def _problems(data, lay):
     """Anzahl der Verstöße gegen die Prüfregeln (0 = gültig, ohne Merker-Checks)."""
     full = _reachable(data, lay, True)
     back = _reachable(data, lay, True, reverse=True, flags=_flags_in(data, full))
-    bad = 0
+    bad = _unseen(data, full)
     for uname, u in data.UNITS.items():
         needed = {c[0] for c in u["checks"]} | set(getattr(data, "REQUIRED_AREAS", {}).get(uname, []))
         for area in u["areas"]:

@@ -220,7 +220,7 @@ de:{
   bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
   romOk:"Raumzuordnung aus der ROM geladen.",romNoMix:"Das ist keine ROM mit Door Shuffle Full (oder eine aus einer älteren Version). Es wurde nichts übernommen.",
   romNew:"Das ist ein anderer Seed als bisher. Den Stand von Full leeren und neu anfangen?",atNeedRom:"Full: bitte oben die gespielte ROM laden",
-  chkClick:"Klick: abhaken / zurücksetzen",bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
+  chkClick:"Klick: abhaken / zurücksetzen",logPickup:r=>`Item in ${r} erhalten: Check abgehakt`,bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
   labelsTitle:"Beschriftung der Ausgänge",lblNr:"Nummern (#)",lblSide:"Raum + Seite",lblNone:"ohne",
   modeTitle:"Door-Shuffle-Stufe",
   bSide:"Räume",bSideT:"Raumliste ein/aus (Tab)",
@@ -298,7 +298,7 @@ en:{
   bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
   romOk:"Room mapping loaded from the ROM.",romNoMix:"This is not a ROM with door shuffle Full (or one from an older version). Nothing was changed.",
   romNew:"This is a different seed than before. Clear the Full progress and start over?",atNeedRom:"Full: please load the ROM you are playing (button at the top)",
-  chkClick:"Click: mark / unmark",bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
+  chkClick:"Click: mark / unmark",logPickup:r=>`Item received in ${r}: check marked`,bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
   labelsTitle:"Exit labels",lblNr:"Numbers (#)",lblSide:"Room + side",lblNone:"none",
   modeTitle:"Door shuffle level",
   bSide:"Rooms",bSideT:"Toggle room list (Tab)",
@@ -415,6 +415,17 @@ function checkSpan(u){
 function gotState(u,i){const m=S.got&&S.got[u.id+"|"+i];return m!==undefined?m:checkState(u.cids[i]);}
 function bindMarks(el,u){for(const m of el.querySelectorAll(".itm")){m.onpointerdown=e=>e.stopPropagation();
   m.onclick=e=>{e.stopPropagation();const i=+m.dataset.i;S.got=S.got||{};S.got[u.id+"|"+i]=gotState(u,i)!==true;save();renderChecks();};}}
+// Full: Checks auf Plätzen, die Magpie nicht abfragt (im Original kein Check dort). Kommt ein Item dazu, während Link
+// in einem Raum mit genau einem solchen offenen Check steht, gilt dieser als eingesammelt (sonst offen lassen).
+// Rubine erst ab 20 (kleine Beträge kommen von Gegnern), Schlüssel und Munition nur beim Zunehmen.
+function guessPickup(items){
+  const c=AT.cur,last=AT.last;if(!c||!last||!last.info||!UNITS[c.uid])return;
+  if(!items.some(it=>(+it.qty||0)>(it.id==="RUPEE_COUNT"?19:0)))return;
+  const u=UNITS[c.uid],open=(u.cids||[]).map((x,i)=>i).filter(i=>u.cids[i][1]===last.r&&gotState(u,i)!==true&&checkState(u.cids[i])===null);
+  const cand=open.filter(i=>showChk(u.cids[i][0]));   // Eulen nur mit Schalter "Eulen"; Eule + Truhe im Raum: offen lassen
+  if(cand.length!==1)return;
+  S.got=S.got||{};S.got[u.id+"|"+cand[0]]=true;save();renderChecks();atLog(tr("logPickup",last.r));
+}
 function itemMarks(u){
   return (u.cids||[]).filter(c=>showChk(c[0])).map(c=>{
     const i=u.cids.indexOf(c),cell=u.cells.find(x=>x[2]===c[1])||u.cells[0],got=gotState(u,i)===true;
@@ -1038,6 +1049,7 @@ function atConnect(){
     else if(m.type==="check"&&Array.isArray(m.checks)){for(const c of m.checks)AT.chk[c.id]=!!c.checked;AT.hasChk=true;renderChecks();}
     else if(m.type==="item"&&Array.isArray(m.items)){
       for(const it of m.items)AT.items[it.id]=(m.diff?(AT.items[it.id]||0):0)+(+it.qty||0);
+      if(m.diff)guessPickup(m.items);
       AT.hasItems=true;if(ROUTE){lastRouteKey=null;renderLines();}
       if(document.activeElement===RQ)showRouteList();
     }

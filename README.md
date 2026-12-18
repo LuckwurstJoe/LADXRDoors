@@ -13,7 +13,7 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 ### Door shuffle modes
 
 * **Basic**: The rooms of each dungeon are shuffled within that dungeon.
-* **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. Some rooms always stay in their own dungeon, such as the entrances, the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Keys, map and compass always count for the dungeon you are in.
+* **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. Some rooms always stay in their own dungeon, such as the entrances, the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Miniboss rooms with a warp are only swapped with each other, so each of D1–D8 has exactly one. The miniboss itself stays in its dungeon unless *Miniboss shuffle* is on. Keys, map and compass always count for the dungeon you are in.
 
 ### What the door shuffle takes care of
 
@@ -21,7 +21,8 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 * **No loose ends.** Every exit has a partner. Dead-end chains can happen, but no door leads nowhere.
 * **Puzzles stay together.** Rooms that only work together always end up in the same dungeon, for example the four Master Stalfos fights or the D4 tile puzzle and the room that shows its solution.
 * **Correct graphics.** In Full, rooms from other dungeons keep the floor and walls of the dungeon they are in, while statues, decorations and enemies show their own graphics.
-* **Chest counter.** Open the status window with Select in the Start menu while inside a dungeon to see how many chests and checks you have already collected in it.
+* **Dungeon info at a glance.** Inside a dungeon the status bar shows the small keys you are carrying (X for more than nine) and the Nightmare Key once you have it.
+* **Chest and key counter.** Open the status window with Select in the Start menu while inside a dungeon to see how many chests and checks you have already collected in it, and how many of its small keys you have found. The total number of small keys is revealed by the dungeon map, the total number of chests by the compass (?? until then). If the seed has no maps and compasses, the totals are always shown.
 
 ### Not compatible with door shuffle
 

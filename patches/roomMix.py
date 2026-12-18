@@ -72,6 +72,7 @@ ROOM_CHECKS = [
     (0x00, 0x33E4),   # D6 1C4: zwei Fackeln
     (0x02, 0x1E06),   # D4 169: Schlüssel fällt durch das Loch
     (0x02, 0x2CD1), (0x02, 0x2D1F), (0x02, 0x2DCC),   # Seitenansicht: Ausgänge oben/unten (z.B. D5 1A3)
+    (0x02, 0x107A),   # D5 18D: Abtauchen führt in die Seitenansicht 1A3
     (0x03, 0x0943),   # D8 265: Plattform
     (0x03, 0x08CD),   # D5 Master Stalfos
     (0x03, 0x0F2D),   # Schlüssel-Entity (Sonderräume, D4 17C)
@@ -145,6 +146,24 @@ def _patch_checks(rom, moves):
         bank[addr + 1] = overflow.HRAM_ROOM & 0xFF
 
     _patch_miniboss_defeated(rom, id_room, id_map)
+
+    # Tauchen (02:5024): Das Spiel behandelt Karte 0 wie die Oberwelt, in D1 ginge das Abtauchen in D5 18D dann nicht.
+    # Stattdessen fragen, ob Link drinnen ist, und für die Höhle mit dem versunkenen Herzteil die Heimat-Karte nehmen.
+    rom.patch(0x02, 0x1024,
+              "F0F7A7280CFE1F204DF0F6FEF220461806F0F6FE78203E",
+              "FAA5DB"     # ld   a, [wIsIndoor]
+              "A7"         # and  a
+              "3E78"       # ld   a, $78             ; Oberwelt: Burggraben (Herzteil)
+              "2808"       # jr   z, .room
+              "F0%02X"     # ldh  a, [Heimat-Karte]
+              "FE1F"       # cp   $1F               ; Höhle mit dem versunkenen Herzteil
+              "2048"       # jr   nz, $507A         ; sonst: Abtauchen in D5 18D (ROOM_CHECKS)
+              "3EF2"       # ld   a, $F2
+              "5F"         # .room: ld e, a
+              "F0F6"       # ldh  a, [hMapRoom]
+              "BB"         # cp   e
+              "203F"       # jr   nz, .return
+              "00" % id_map)   # weiter mit dem Herzteil
 
     # Feste Adressen im Raum-Status ($D900 + Raum): (Bank, von, bis, Befehl, Raum)
     for bank_nr, start, end, opcode, room in (

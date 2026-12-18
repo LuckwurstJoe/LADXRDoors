@@ -370,6 +370,13 @@ ChestWithItem:
 
 ChestWithCurrentDungeonItem:
     sub  $16 ; a -= CHEST_MAP
+    cp   $04 ; small key
+    jr   nz, .notSmallKey
+    call DungeonChecksIndex
+    cp   $FF
+    call nz, DungeonKeyFound
+    ld   a, $04
+.notSmallKey:
     ld   e, a
     ld   d, $00
     ld   hl, $DBCC ; hasDungeonMap
@@ -390,6 +397,7 @@ AddHammer:
 
 AddKey:
     sub $23 ; Make 'A' target dungeon index
+    call DungeonKeyFound
     ld   de, $0004
     jr   AddDungeonItem
 

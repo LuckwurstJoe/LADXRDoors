@@ -22,9 +22,9 @@
 
 DungeonGfxMainLoop:
         call DungeonSwitchBlockFix
-        call DungeonChecksRestore
         call DungeonSheetPending
         call DungeonGfxUpdate
+        call $7000           ; DungeonKeysUpdate (dungeonkeys.asm, statusBar.py)
         jp   MainLoop
 
 ; Schalterblöcke: Lädt ein Raumwechsel einen anderen Raum-Kachelsatz (bei gemischten Türen häufig), überschreibt er

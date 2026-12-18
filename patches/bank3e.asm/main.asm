@@ -35,7 +35,7 @@ MainJumpTable:
         dw   DoorShuffleStartTransition           ; 1C
         dw   DungeonChecksRender                  ; 1D
         dw   DungeonChecksSlideIn                 ; 1E
-        dw   DungeonChecksLoadTiles               ; 1F
+        dw   DungeonChecksUnused                  ; 1F
         dw   DungeonSheetRequest                  ; 20
 
 StartGameMarinMessage:

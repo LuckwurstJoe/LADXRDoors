@@ -39,6 +39,7 @@ import patches.health
 import patches.heartPiece
 import patches.droppedKey
 import patches.dungeonChecks
+import patches.statusBar
 import patches.dungeonGfx
 import patches.doorShuffle
 import patches.roomMix
@@ -118,6 +119,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     if settings.dungeon_keys == 'keysanity' or settings.nightmare_keys == 'keysanity':
         patches.inventory.advancedInventorySubscreen(rom)
     patches.inventory.moreSlots(rom)
+    patches.statusBar.apply(rom)
     if settings.witch:
         patches.witch.updateWitch(rom)
     patches.softlock.fixAll(rom)

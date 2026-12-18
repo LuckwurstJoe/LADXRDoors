@@ -239,7 +239,7 @@ ENTRANCE = ("25D", "a1")
 WIDTHS = {'235.U1': 1, '235.U2': 1, '239.R1': 1, '23A.U': 1, '23A.L1': 1, '23C.O1': 1, '23C.O2': 1, '23C.R1': 1, '23C.R2': 1, '23D.L1': 1, '23D.L2': 1, '23D.R1': 1, '23D.R2': 1, '23E.L1': 1, '23E.L2': 1, '240.R': 1, '241.O': 1, '241.U': 1, '241.L': 1, '241.R': 1, '242.U': 1, '242.L': 1, '242.R1': 1, '243.U': 1, '243.L1': 1, '243.R': 1, '244.L': 1, '244.R': 1, '245.L': 1, '247.O': 1, '247.R': 1, '248.O': 1, '248.U': 1, '248.L': 1, '248.R1': 3, '248.R2': 1, '249.O': 1, '249.U2': 1, '249.U3': 1, '249.U4': 1, '249.L1': 3, '249.L2': 1, '249.R1': 1, '249.R2': 1, '24A.U': 3, '24A.L1': 1, '24A.L2': 1, '24F.O': 1, '24F.R1': 1, '24F.R2': 1, '24F.R3': 1, '250.O2': 1, '250.O3': 1, '250.O4': 1, '250.L1': 1, '250.L2': 1, '250.L3': 1, '250.R1': 1, '250.R2': 1, '251.O': 3, '251.U1': 1, '251.L1': 1, '251.L2': 1, '251.R': 1, '252.U': 1, '252.L': 1, '259.O1': 1, '25A.O': 1}
 WATER_SLOTS = []
 SPAN_EXTEND = {'237.U1': 5}   # Ausgang: Erkennungsbereich bis vor diese Spalte/Reihe
-ARRIVAL_SHIFT = {'23D.L1': -8}   # Ankunftsstelle in Pixeln verschieben
+ARRIVAL_SHIFT = {'23D.L1': -8, '23C.R1': -8}   # Ankunftsstelle in Pixeln verschieben
 LAVA_EDGES = [('23A', 'U', 4), ('23A', 'U', 8), ('23A', 'R', 6), ('23B', 'L', 6), ('23B', 'R', 6), ('23C', 'L', 6), ('241', 'O', 4), ('241', 'O', 8), ('241', 'U', 8), ('247', 'O', 8), ('247', 'R', 1), ('247', 'R', 2), ('248', 'L', 1), ('248', 'L', 2), ('24F', 'U', 1), ('24F', 'R', 5), ('250', 'L', 5), ('256', 'R', 1), ('257', 'O', 1), ('257', 'L', 1)]   # (Raum, Seite, Position) Lava an der Raumgrenze
 SWITCHES = [("252", "a1")]   # Kristallschalter (Raum, Bereich)
 # Treppen (Seitenansicht-Gänge) und der Weg draußen über Tal Tal; Bedingungen wie im Original

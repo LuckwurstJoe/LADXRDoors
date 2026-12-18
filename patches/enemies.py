@@ -407,12 +407,13 @@ def changeMiniBosses(rom, mapping):
             # even spawns inside it), and the dungeon warp from the entrance would drop Link onto it.
             re.objects = [obj for obj in re.objects if obj.x is None or obj.y is None or not (3 <= obj.x <= 6 and 3 <= obj.y <= 4)]
         if name == "CUE_BALL" and re.room != 0x164:
-            # The island is added below, right where the warp of this room appears. Move the warp one row above the
-            # island, and let the dungeon warp from the entrance arrive there (19:4342 only knows the cue ball room $64).
-            re.entities = [(4, 2, e[2]) if e[2] == 0x61 else e for e in re.entities]
+            # The island is added below, right where the warp of this room appears. Move the warp two rows above the
+            # island (row 1, like in the cue ball room itself: one row lower the warp overlaps the island), and let the
+            # dungeon warp from the entrance arrive there (19:4342 only knows the cue ball room $64, arrival Y $28).
+            re.entities = [(4, 1, e[2]) if e[2] == 0x61 else e for e in re.entities]
             if any(e[2] == 0x61 for e in re.entities) and \
                     rom.banks[0x19][0x0342:0x034A] == bytes.fromhex("FE643E4820023E28"):
-                rom.patch(0x19, 0x0342, "FE643E4820023E28", "FE%02X3E4820023E38" % (re.room & 0xFF))
+                rom.patch(0x19, 0x0342, "FE643E4820023E28", "FE%02X3E4820023E28" % (re.room & 0xFF))
                 CUE_BALL_ROOM = re.room
         if name == "ROLLING_BONES" and target == 2:
             # Make rolling bones pass through walls so it does not get stuck here.

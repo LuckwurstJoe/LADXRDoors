@@ -420,6 +420,25 @@ def _patch_color_palettes(rom):
         ldh  a, [$FFF9]      ; hIsSideScrolling: unverändert
         and  a
         ret  nz
+        ldh  a, [$FFFC]      ; Boss (300) und Minibosse (303, 30C) des Farb-Dungeons: Sonderfarben hat 36:6D4D
+        inc  a               ; schon gesetzt (Boss-Sockel 6 und 7, Miniboss 7), nicht überschreiben
+        jr   nz, .notSpecial
+        ldh  a, [$FFCA]
+        and  a
+        ret  z
+        cp   $03
+        jr   z, .minibossRoom
+        cp   $0C
+        jr   nz, .notSpecial
+    .minibossRoom:
+        ld   hl, $6810       ; nur Palette 6 auf die des Farb-Dungeons
+        ld   de, $DC80
+        call CopyPalette
+        ld   a, [$DDD1]      ; wPaletteDataFlags: dazu die Sprite-Paletten
+        or   $02
+        ld   [$DDD1], a
+        ret
+    .notSpecial:
         ldh  a, [$FFF7]
         ld   d, a
         inc  a

@@ -97,7 +97,10 @@ select.btn{padding:4px 6px}
 .door.s-O .lab{top:18px}.door.s-U .lab{bottom:18px}.door.s-L .lab{left:18px}.door.s-R .lab{right:18px}
 .door .mk{pointer-events:none}
 .link{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#3cdc5a;border:2px solid #fff;box-shadow:0 0 12px #3cdc5a;z-index:6;pointer-events:none;transition:left .15s,top .15s}
-.tile.here img.room{outline:3px solid #3cdc5a}
+.tile.here img.room{outline:calc(3px * var(--iz,1)) solid #3cdc5a}
+.link{transform:scale(var(--iz,1))}
+.herebox{position:absolute;pointer-events:none;z-index:5;outline:calc(4px * var(--iz,1)) solid #3cdc5a;box-shadow:0 0 calc(16px * var(--iz,1)) calc(6px * var(--iz,1)) #3cdc5acc;animation:herePulse 1.4s ease-in-out infinite}
+@keyframes herePulse{50%{box-shadow:0 0 calc(28px * var(--iz,1)) calc(14px * var(--iz,1)) #3cdc5a66}}
 .door.auto{animation:fl .5s 3}
 #status{position:fixed;left:0;right:0;bottom:0;height:28px;background:var(--panel);border-top:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 10px;font-size:12px;color:var(--muted);z-index:20}
 #status b{color:var(--text);font-weight:600}
@@ -439,7 +442,7 @@ function partner(c,dkey){return c.a===dkey?c.b:c.a;}
 // ---------- Ansicht ----------
 const stage=document.getElementById("stage"), world=document.getElementById("world"), svg=document.getElementById("lines");
 function view(){const d=D();if(!d.view)d.view={x:stage.clientWidth/2-120,y:stage.clientHeight/2-96,z:1.5};return d.view;}
-function applyView(){const v=view();world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;}
+function applyView(){const v=view();world.style.transform=`translate(${v.x}px,${v.y}px) scale(${v.z})`;world.style.setProperty("--iz",Math.max(1,1/v.z));}   // --iz: Markierung des aktuellen Raums bleibt beim Rauszoomen gleich groß
 function toWorld(cx,cy){const r=stage.getBoundingClientRect(),v=view();return [(cx-r.left-v.x)/v.z,(cy-r.top-v.y)/v.z];}
 function fit(tiles){
   const d=D();tiles=tiles||d.tiles;const ids=Object.keys(tiles);if(!ids.length)return;
@@ -1128,11 +1131,13 @@ function autoLink(p,c){
   return tr("logLinked",exitName(dA)+(dA.nr?" #"+dA.nr:"")+" ↔ "+exitName(dB)+(dB.nr?" #"+dB.nr:""));
 }
 function renderLink(){
-  for(const el of world.querySelectorAll(".link"))el.remove();
+  for(const el of world.querySelectorAll(".link,.herebox"))el.remove();
   for(const el of world.querySelectorAll(".tile.here"))el.classList.remove("here");
   const c=AT.cur;if(!c||!prefs.auto)return;
   const el=world.querySelector(`.tile[data-id="${CSS.escape(c.uid)}"]`);if(!el)return;
   el.classList.add("here");
+  const box=document.createElement("div");box.className="herebox";   // aktueller Raum (bei Bausteinen aus mehreren Räumen nur dieser)
+  box.style.left=(c.cx*RW)+"px";box.style.top=(c.cy*RH)+"px";box.style.width=RW+"px";box.style.height=RH+"px";el.appendChild(box);
   const dot=document.createElement("div");dot.className="link";
   dot.style.left=(c.cx*RW+c.x*16+8)+"px";dot.style.top=(c.cy*RH+c.y*16+8)+"px";el.appendChild(dot);
 }

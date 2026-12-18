@@ -333,6 +333,10 @@ def changeMiniBosses(rom, mapping):
         ret z
         cp  $7F ; check for armos temple room
         ret z
+        cp  $93 ; D5 ghoma room: open passage bottom right
+        ret z
+        cp  $3F ; D8 miniboss room: open passage at the top
+        ret z
         jp  $54B5
     """), fill_nop=True)
 

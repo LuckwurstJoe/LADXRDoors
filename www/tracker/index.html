@@ -56,7 +56,7 @@ select.btn{padding:4px 6px}
 .tile .hdr .chk{font-weight:400;color:var(--accent);font-size:11px}
 .tile .hdr .chk .done{opacity:.35;text-decoration:line-through}
 .tile .hdr .chk.alldone{color:#3cdc5a}
-.itm{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #000;background:#2f7df6;box-shadow:0 0 6px #2f7df6;z-index:3;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#fff}
+.itm{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;border:2px solid #000;background:#2f7df6;box-shadow:0 0 6px #2f7df6;z-index:3;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:#fff;cursor:pointer}
 .itm.got{background:#555c;border-color:#000;box-shadow:none;opacity:.6}
 .tile .hdr .x{cursor:pointer;color:var(--muted);padding:0 3px;border-radius:4px}
 .tile .hdr .x:hover{color:var(--danger);background:#0006}
@@ -220,7 +220,7 @@ de:{
   bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
   romOk:"Raumzuordnung aus der ROM geladen.",romNoMix:"Das ist keine ROM mit Door Shuffle Full (oder eine aus einer älteren Version). Es wurde nichts übernommen.",
   romNew:"Das ist ein anderer Seed als bisher. Den Stand von Full leeren und neu anfangen?",atNeedRom:"Full: bitte oben die gespielte ROM laden",
-  bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
+  chkClick:"Klick: abhaken / zurücksetzen",bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
   labelsTitle:"Beschriftung der Ausgänge",lblNr:"Nummern (#)",lblSide:"Raum + Seite",lblNone:"ohne",
   modeTitle:"Door-Shuffle-Stufe",
   bSide:"Räume",bSideT:"Raumliste ein/aus (Tab)",
@@ -298,7 +298,7 @@ en:{
   bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
   romOk:"Room mapping loaded from the ROM.",romNoMix:"This is not a ROM with door shuffle Full (or one from an older version). Nothing was changed.",
   romNew:"This is a different seed than before. Clear the Full progress and start over?",atNeedRom:"Full: please load the ROM you are playing (button at the top)",
-  bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
+  chkClick:"Click: mark / unmark",bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
   labelsTitle:"Exit labels",lblNr:"Numbers (#)",lblSide:"Room + side",lblNone:"none",
   modeTitle:"Door shuffle level",
   bSide:"Rooms",bSideT:"Toggle room list (Tab)",
@@ -406,20 +406,24 @@ function checkState(c){
 }
 function checkSpan(u){
   const list=(u.cids||[]).filter(c=>showChk(c[0]));if(!list.length)return "";
-  const st=list.map(checkState),all=st.every(x=>x===true);
+  const st=list.map(c=>gotState(u,u.cids.indexOf(c))),all=st.every(x=>x===true);
   const title=list.map((c,i)=>tr("chk_"+c[0])+(st[i]===true?" ✓":st[i]===null&&AT.hasChk?" (?)":"")).join(", ");
   return `<span class="chk${all?" alldone":""}" title="${title}">${list.map((c,i)=>`<span${st[i]===true?' class="done"':""}>${CHECK_ICON[c[0]]}</span>`).join("")}${all?" ✓":""}</span>`;
 }
 // Blaue Punkte an den Item-Plätzen im Raumbild; eingesammelt: grau mit Haken
+// Von Hand abhaken (Klick auf den Punkt): überschreibt den Autotracker, gespeichert im Tracker-Stand
+function gotState(u,i){const m=S.got&&S.got[u.id+"|"+i];return m!==undefined?m:checkState(u.cids[i]);}
+function bindMarks(el,u){for(const m of el.querySelectorAll(".itm")){m.onpointerdown=e=>e.stopPropagation();
+  m.onclick=e=>{e.stopPropagation();const i=+m.dataset.i;S.got=S.got||{};S.got[u.id+"|"+i]=gotState(u,i)!==true;save();renderChecks();};}}
 function itemMarks(u){
   return (u.cids||[]).filter(c=>showChk(c[0])).map(c=>{
-    const cell=u.cells.find(x=>x[2]===c[1])||u.cells[0],got=checkState(c)===true;
+    const i=u.cids.indexOf(c),cell=u.cells.find(x=>x[2]===c[1])||u.cells[0],got=gotState(u,i)===true;
     const x=cell[0]*RW+(c[3]??80),y=cell[1]*RH+(c[4]??64);
-    return `<div class="itm${got?" got":""}" style="left:${x}px;top:${y}px" title="${tr("chk_"+c[0])}${got?" ✓":""}">${got?"✓":""}</div>`;
+    return `<div class="itm${got?" got":""}" data-i="${i}" style="left:${x}px;top:${y}px" title="${tr("chk_"+c[0])}${got?" ✓":""} – ${tr("chkClick")}">${got?"✓":""}</div>`;
   }).join("");
 }
 function renderChecks(){for(const el of world.querySelectorAll(".tile")){const u=UNITS[el.dataset.id],sp=el.querySelector(".hdr .chk");if(!u)continue;if(sp)sp.outerHTML=checkSpan(u)||"<span></span>";
-  for(const m of el.querySelectorAll(".itm"))m.remove();el.querySelector("img.room").insertAdjacentHTML("afterend",itemMarks(u));}}
+  for(const m of el.querySelectorAll(".itm"))m.remove();el.querySelector("img.room").insertAdjacentHTML("afterend",itemMarks(u));bindMarks(el,u);}}
 
 // ---------- Daten ----------
 const UNITS={}, DUNG={};
@@ -555,7 +559,7 @@ function renderTiles(){
     el.className="tile"+(u.entrance?" ent":"");el.dataset.id=id;
     el.style.left=t.x+"px";el.style.top=t.y+"px";el.style.width=u.w+"px";el.style.height=u.h+"px";
     el.innerHTML=`<div class="hdr">${u.entrance?"⌂ ":""}${u.label}${u.src!==S.active?`<span class="src">${tr("fromDungeon",dname(u.src))}</span>`:""}${checkSpan(u)}<span class="x" title="${tr("removeTile")}">✕</span></div><img class="room" src="${u.img}" width="${u.w}" height="${u.h}" draggable="false">${itemMarks(u)}`;
-    el.querySelector(".x").onclick=e=>{e.stopPropagation();removeTile(id);};
+    el.querySelector(".x").onclick=e=>{e.stopPropagation();removeTile(id);};bindMarks(el,u);
     for(const dr of u.doors){
       const de=document.createElement("div");
       const conv=["door","key","bomb","oneway"].includes(dr.kind);

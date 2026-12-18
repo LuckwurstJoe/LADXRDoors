@@ -664,6 +664,10 @@ def apply_plan(rom, plan):
         room = own if own in portals else portals[0] if portals else ENTRANCE_ROOM[d]
         rom.banks[0x19][0x0201 + (d - 1) * 2] = plan.slots[ENTRANCE_ROOM[d]] & 0xFF
         rom.banks[0x19][0x0202 + (d - 1) * 2] = plan.slots[room] & 0xFF
+    # Ankunft oberhalb der Insel im Raum mit Cue Ball (patches/enemies.py): Vergleich mit dem neuen Platz des Raums
+    import patches.enemies
+    if rom.banks[0x19][0x0342] == 0xFE:
+        rom.banks[0x19][0x0343] = plan.slots.get(patches.enemies.CUE_BALL_ROOM, patches.enemies.CUE_BALL_ROOM) & 0xFF
 
     set_identity(rom, moves)
     _fix_lava_color(rom)

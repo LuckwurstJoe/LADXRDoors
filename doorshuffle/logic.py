@@ -101,9 +101,12 @@ def _requirements(options, world_setup, r, data, lay):
         "BRACELET_HOOKSHOT": AND(POWER_BRACELET, r.attack_hookshot),
         "ZOLS": AND(r.enemy_requirements["ZOL"], r.enemy_requirements["HIDING_ZOL"]),
         "SWITCH_OR_FEATHER": OR(r.hit_switch, FEATHER),
+        "SWITCH_D0": OR(r.hit_switch, AND(PEGASUS_BOOTS, FEATHER), AND(FEATHER, r.tight_jump)) if options.logic in ("hard", "glitched", "hell")
+            else OR(r.hit_switch, AND(PEGASUS_BOOTS, FEATHER)),   # D0 304: Schalter mit beliebiger Waffe, über die Blöcke zurück (wie LADXR; Hard: Quersprung)
         # D5
         "HOOKSHOT": HOOKSHOT,
         "HOOKSHOT_FEATHER": AND(HOOKSHOT, FEATHER),
+        "FEATHER_BRACELET": AND(FEATHER, POWER_BRACELET),   # D2 122: Topf heben, über die Grube springen
         "SWORD": SWORD,
         "IRONMASK": r.enemy_requirements["IRON_MASK"],
         "MASTERSTALFOS": r.enemy_requirements["MASTER_STALFOS"],

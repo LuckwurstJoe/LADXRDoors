@@ -7,6 +7,7 @@ MAX_KEY_DOORS = 4   # wie im Original
 RESERVED = {}
 MOVE_ENTITIES = {0x14E: [((1, 3), (7, 6))]}   # Gegner verschieben: Raum -> [(alt, neu)]
 ALL_CONNECTED = True   # jeder Ausgang wird verbunden, keine Mauern (oben/unten und links/rechts gehen genau auf)
+PEG_STATES = True   # Schalterblöcke in 14C und 150 (Schalter in 154), Stellung 0 = Grundstellung, siehe doorshuffle/layout.py
 UNITS = {
     "140": dict(pos=(0, 0), cells={(0, 0): 0x140},
         slots=[("140.U1", (0, 0), "U", "oneway", [4], "a1"), ("140.U2", (0, 0), "U", "opening", [8], "a1"), ("140.R", (0, 0), "R", "opening", [7], "a1")],
@@ -70,9 +71,12 @@ UNITS = {
         checks=[], notes=[]),
     "14C": dict(pos=(1, 3), cells={(0, 0): 0x14C},
         slots=[("14C.U1", (0, 0), "U", "opening", [1], "a3"), ("14C.U2", (0, 0), "U", "opening", [6], "a2")],
-        areas=['a1', 'a2', 'a3'],
-        inner=[("a3", "a2", None, False)],
-        checks=[("a2", "chest", 0x14C, 'SWITCH3')], notes=[]),
+        # a3: Gang links, a1: oben links mit den flachen Blöcken, a2: rechts (Treppe nach 156), c: Feld unter der Truhe.
+        # Grundstellung: von links über die flachen Blöcke nach oben, den Schiebeblock nach rechts schieben (Einbahn).
+        # Truhen gehen nur von unten auf: das Feld darunter ist ein Block, also nur umgeschaltet von rechts.
+        areas=['a1', 'a2', 'a3', 'c'],
+        inner=[("a3", "a1", 'PEGS0', 'PEGS0'), ("a1", "a2", None, False), ("a2", "c", 'PEGS1', 'PEGS1')],
+        checks=[("c", "chest", 0x14C, None)], notes=[]),
     "14D": dict(pos=(2, 3), cells={(0, 0): 0x14D},
         slots=[("14D.O", (0, 0), "O", "opening", [4], "a1")],
         areas=['a1'],
@@ -90,9 +94,9 @@ UNITS = {
         checks=[("a2", "chest", 0x14F, None)], notes=[]),
     "150": dict(pos=(2, 5), cells={(0, 0): 0x150},
         slots=[("150.L", (0, 0), "L", "door", [3], "a1")],
-        areas=['a1', 'a2'],
-        inner=[],
-        checks=[("a1", "chest", 0x150, 'SWITCH3')], notes=[]),
+        areas=['a1', 'a2'],   # a2: Kammer mit der Truhe, über den Blockring und die Treppe unten
+        inner=[("a1", "a2", 'PEGS1', 'PEGS1')],
+        checks=[("a2", "chest", 0x150, None)], notes=[]),
     "151": dict(pos=(1, 6), cells={(0, 0): 0x151},
         slots=[("151.O1", (0, 0), "O", "opening", [1], "a1"), ("151.O2", (0, 0), "O", "door", [6], "a1"), ("151.U", (0, 0), "U", "door", [4], "a1")],
         areas=['a1'],
@@ -112,7 +116,7 @@ UNITS = {
         slots=[("154.U", (0, 0), "U", "key", [4], "a1")],
         areas=['a1'],
         inner=[],
-        checks=[("a1", "droppedkey", 0x154, 'DROP154'), ("a1", "owl", 0x154, None), ("a1", "flag", 'SWITCH3', 'SWITCH')], notes=[]),
+        checks=[("a1", "droppedkey", 0x154, 'DROP154'), ("a1", "owl", 0x154, None)], notes=[]),
     "155": dict(pos=(5, 3), cells={(0, 0): 0x155},
         slots=[("155.R", (0, 0), "R", "key", [3], "a2")],
         areas=['a1', 'a2'],
@@ -145,6 +149,7 @@ UNITS = {
         notes=["Bossweg innen fest: 15B (Nightmare-Tür) → 15A Boss → 159 Instrument"]),
 }
 ENTRANCE = ("152", "a1")
+SWITCHES = [("154", "a1")]   # (Raum, Bereich) mit Kristallschalter
 WIDTHS = {'140.U2': 1, '141.R': 1, '142.L': 1, '144.O2': 1, '144.U2': 1, '145.U1': 1, '145.U3': 1, '145.R2': 1, '146.U1': 1, '146.L2': 1, '146.R2': 5, '147.L': 5, '148.O2': 1, '149.O1': 1, '149.O3': 1, '149.R': 3, '14A.O1': 1, '14A.L': 3, '14A.R': 1, '14B.O1': 1, '14B.O2': 1, '14B.L': 1, '14C.U1': 1, '14E.O1': 1, '14E.U1': 1, '14F.O1': 1, '14F.U1': 1, '151.O1': 1, '140.R': 1, '141.LB': 1, '141.RB': 1, '142.LB': 1, '142.RB': 1, '143.LB': 1, '147.U': 1, '147.UB': 1}
 # Treppen: (von, nach, hin, zurück)
 FIXED_LINKS = [

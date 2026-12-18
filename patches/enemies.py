@@ -296,7 +296,12 @@ def readBossMapping(rom):
     return mapping
 
 
+CUE_BALL_ROOM = 0x164   # where the dungeon warp from the entrance arrives above the island (patches/roomMix.py needs it)
+
+
 def changeMiniBosses(rom, mapping):
+    global CUE_BALL_ROOM
+    CUE_BALL_ROOM = 0x164
     # Fix avalaunch not working when entering a room from the left or right
     rom.patch(0x03, 0x0BE0, ASM("""
         ld  [hl], $50
@@ -397,6 +402,18 @@ def changeMiniBosses(rom, mapping):
         if name == "DODONGO":
             # Remove breaking floor tiles from the room.
             re.objects = [obj for obj in re.objects if obj.type_id != 0xDF]
+        if name != "CUE_BALL" and re.room == 0x164:
+            # Only the cue ball needs the island in the middle of its room. It traps the rolling bar of rolling bones (it
+            # even spawns inside it), and the dungeon warp from the entrance would drop Link onto it.
+            re.objects = [obj for obj in re.objects if obj.x is None or obj.y is None or not (3 <= obj.x <= 6 and 3 <= obj.y <= 4)]
+        if name == "CUE_BALL" and re.room != 0x164:
+            # The island is added below, right where the warp of this room appears. Move the warp one row above the
+            # island, and let the dungeon warp from the entrance arrive there (19:4342 only knows the cue ball room $64).
+            re.entities = [(4, 2, e[2]) if e[2] == 0x61 else e for e in re.entities]
+            if any(e[2] == 0x61 for e in re.entities) and \
+                    rom.banks[0x19][0x0342:0x034A] == bytes.fromhex("FE643E4820023E28"):
+                rom.patch(0x19, 0x0342, "FE643E4820023E28", "FE%02X3E4820023E38" % (re.room & 0xFF))
+                CUE_BALL_ROOM = re.room
         if name == "ROLLING_BONES" and target == 2:
             # Make rolling bones pass through walls so it does not get stuck here.
             rom.patch(0x03, 0x02F1 + 0x81, "84", "95")

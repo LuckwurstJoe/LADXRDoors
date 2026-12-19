@@ -371,7 +371,8 @@ def _assign_types(data, lay, links, rnd):
             types[(a, b)] = "oneway"
             if side_a == "U":
                 order[(a, b)] = (b, a)
-        elif sa not in locked_sides and sb not in locked_sides and roll < 0.45:
+        elif sa not in locked_sides and sb not in locked_sides and roll < 0.45 \
+                and a not in getattr(data, "NO_BOMB", ()) and b not in getattr(data, "NO_BOMB", ()):
             types[(a, b)] = "bomb"
             locked_sides.update((sa, sb))
         else:

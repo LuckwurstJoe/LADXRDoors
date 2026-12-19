@@ -167,6 +167,9 @@ UNITS = {
         checks=[("nach_mb", "chest", 0x224, None), ("post_conv", "chest", 0x220, 'BRACELET'), ("boss", "heart", 0x223, 'BOSS'), ("instrument", "instrument", 0x22C, None)], notes=['3F, 4F und Bossweg fest wie im Original (Einsturz nach den vier Säulen)']),
 }
 ENTRANCE = ("20E", "eingang")
+# Keine Bombenwand: Die Bombenwand sitzt eine halbe Kachel höher als der Durchgang zwischen den beiden Blöcken, die der
+# Hebel nur kurz aufzieht. Von dort ist der Ausgang kaum zu schaffen, mit der Kugel gar nicht.
+NO_BOMB = {"216.L"}
 WIDTHS = {'201.U1': 1, '201.U2': 3, '201.R1': 1, '201.R2': 4, '202.U1': 1, '202.U2': 1, '202.L1': 1, '202.L2': 4, '202.R': 1, '203.L': 1, '203.R1': 1, '203.R2': 4, '204.U2': 1, '204.U3': 1, '204.L1': 1, '204.L2': 4, '205.O1': 1, '205.O2': 3, '205.U1': 1, '205.U2': 3, '205.R1': 1, '205.R2': 1, '206.O1': 1, '206.O2': 1, '206.U1': 1, '206.U2': 1, '206.U3': 1, '206.L1': 1, '206.L2': 1, '206.R1': 1, '206.R2': 1, '206.R3': 1, '207.U1': 3, '207.L1': 1, '207.L2': 1, '207.L3': 1, '207.R1': 1, '207.R2': 1, '208.O2': 1, '208.O3': 1, '208.U': 1, '208.L1': 1, '208.L2': 1, '209.O1': 1, '209.O2': 3, '209.U1': 1, '209.U2': 6, '209.R': 1, '20A.O1': 1, '20A.O2': 1, '20A.O3': 1, '20A.L': 1, '20B.O1': 3, '20C.O': 1, '20C.U3': 1, '20D.O1': 1, '20D.O2': 6, '20D.R': 3, '20E.L': 3, '20E.R': 3, '20F.L': 3, '20F.R1': 3, '20F.R2': 1, '210.O3': 1, '210.L1': 3, '210.L2': 1, '211.U1': 1, '211.U2': 1, '214.O1': 1, '214.O2': 1, '214.U': 1, '214.R': 1, '215.L': 1, '216.U': 1, '217.U': 1, '217.R': 6, '218.O': 1, '218.U1': 1, '218.L': 6, '219.U1': 1, '219.U2': 1, '219.R': 5, '21A.O': 1, '21A.U1': 1, '21A.U2': 1, '21A.L': 5, '21B.O': 1, '21B.R': 1, '21C.O1': 1, '21C.L': 1, '21C.R': 1, '21D.O1': 1, '21D.O2': 1, '21D.L': 1, '21E.O1': 1, '21E.O2': 1}
 WATER_SLOTS = []
 FIXED_LINKS = [   # Treppen und Löcher (Löcher nur hinunter)

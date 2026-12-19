@@ -465,7 +465,7 @@ def _merge(host, units, names, unit_pos):
     out.WATER_SLOTS, out.EXTRA_EXITS = [], []
     out.FIXED_LINKS, out.PORTALS = [], []
     out.REQUIRED_AREAS, out.EARLY_AREAS, out.SAME_FLOOR, out.SWITCHES = {}, [], [], []
-    out.MOVE_ENTITIES, out.EXTRA_BLOCKS = {}, {}
+    out.MOVE_ENTITIES, out.EXTRA_BLOCKS, out.NO_BOMB = {}, {}, set()
     slot_ids = {s[0] for n in names for s in units[n].u["slots"]}
     rooms = {r for n in names for r in units[n].rooms}
     for s in srcs:
@@ -478,6 +478,7 @@ def _merge(host, units, names, unit_pos):
                 if k in slot_ids:
                     getattr(out, attr)[k] = v
         out.WATER_SLOTS += [x for x in getattr(d, "WATER_SLOTS", ()) if x in slot_ids]
+        out.NO_BOMB |= {x for x in getattr(d, "NO_BOMB", ()) if x in slot_ids}
         out.EXTRA_EXITS += [x for x in getattr(d, "EXTRA_EXITS", ()) if x in slot_ids]
         for fl in d.FIXED_LINKS:
             if gname(s, fl[0][0]) in present:

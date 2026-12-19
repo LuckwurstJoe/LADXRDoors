@@ -220,7 +220,7 @@ de:{
   bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
   romOk:"Raumzuordnung aus der ROM geladen.",romNoMix:"Das ist keine ROM mit Door Shuffle Full (oder eine aus einer älteren Version). Es wurde nichts übernommen.",
   romNew:"Das ist ein anderer Seed als bisher. Den Stand von Full leeren und neu anfangen?",atNeedRom:"Full: bitte oben die gespielte ROM laden",
-  chkClick:"Klick: abhaken / zurücksetzen",logPickup:r=>`Item in ${r} erhalten: Check abgehakt`,bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
+  chkClick:"Klick: abhaken / zurücksetzen",logWalked:(a,b)=>`Weg ${a} → ${b} gegangen: zählt ab jetzt für die Wegsuche`,logPickup:r=>`Item in ${r} erhalten: Check abgehakt`,bOwl:"◉ Eulen",bOwlT:"Eulenstatuen als Item-Plätze anzeigen (an/aus)",
   labelsTitle:"Beschriftung der Ausgänge",lblNr:"Nummern (#)",lblSide:"Raum + Seite",lblNone:"ohne",
   modeTitle:"Door-Shuffle-Stufe",
   bSide:"Räume",bSideT:"Raumliste ein/aus (Tab)",
@@ -298,7 +298,7 @@ en:{
   bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
   romOk:"Room mapping loaded from the ROM.",romNoMix:"This is not a ROM with door shuffle Full (or one from an older version). Nothing was changed.",
   romNew:"This is a different seed than before. Clear the Full progress and start over?",atNeedRom:"Full: please load the ROM you are playing (button at the top)",
-  chkClick:"Click: mark / unmark",logPickup:r=>`Item received in ${r}: check marked`,bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
+  chkClick:"Click: mark / unmark",logWalked:(a,b)=>`Walked ${a} → ${b}: counts for route finding from now on`,logPickup:r=>`Item received in ${r}: check marked`,bOwl:"◉ Owls",bOwlT:"Show owl statues as item spots (on/off)",
   labelsTitle:"Exit labels",lblNr:"Numbers (#)",lblSide:"Room + side",lblNone:"none",
   modeTitle:"Door shuffle level",
   bSide:"Rooms",bSideT:"Toggle room list (Tab)",
@@ -892,6 +892,8 @@ function buildGraph(){
   for(const src of srcs){const lg=DUNG[src].logic;
     for(const [a,b,f,k] of lg.inner){add(src,a,src,b,src,f,0,{kind:"inner",area:a});add(src,b,src,a,src,k,0,{kind:"inner",area:b});}
     for(const [a,b,f,k] of lg.fixed){add(src,a,src,b,src,f,1,{kind:"fixed",ua:AU[src+"|"+a],ub:AU[src+"|"+b]});add(src,b,src,a,src,k,1,{kind:"fixed",ua:AU[src+"|"+b],ub:AU[src+"|"+a]});}
+    for(const k in S.walked||{}){const i=k.indexOf("|"),uid=k.slice(0,i),[a,b]=k.slice(i+1).split(">");
+      if(UNITS[uid]&&UNITS[uid].src===src&&d.tiles[uid])add(src,a,src,b,src,null,0,{kind:"inner",area:a,walked:true});}
     if(lg.pegs)for(const a of lg.switches){if(!AU[src+"|"+a])continue;
       for(const [s1,s2] of [[0,1],[1,0]])(edges[nk(src,a,s1)]=edges[nk(src,a,s1)]||[]).push({to:nk(src,a,s2),w:0,src,req:"SWITCH",kind:"switch",area:a});}
   }
@@ -1119,6 +1121,8 @@ function setMixRooms(m){
   if(AT.ws&&AT.ws.readyState===1)AT.ws.send(JSON.stringify({type:"sendFull"}));
 }
 function loadRomFile(f){f.arrayBuffer().then(a=>{const m=readMixRooms(new Uint8Array(a));if(m)setMixRooms(m);else alert(tr("romNoMix"));}).catch(()=>alert(tr("importFail")));}
+// Wege im Raum, die man schon gegangen ist: zählen für die Wegsuche ohne Bedingung (gespeichert im Tracker-Stand)
+function learnWalk(uid,a,b){const k=uid+"|"+a+">"+b;S.walked=S.walked||{};if(S.walked[k])return;S.walked[k]=1;save();lastRouteKey=null;atLog(tr("logWalked",a,b));}
 function onLocation(room,x,y){
   const slot=room;
   if(prefs.mode==="full"){
@@ -1138,6 +1142,11 @@ function onLocation(room,x,y){
     atLog(`${pos(prev)} → ${pos(now)}: ${res}`);
     // Wo man den Raum betreten hat (Ausgang oder Landestelle von Treppe/Loch) merken: Startbereich der Wegsuche ab Link,
     // nicht der Ausgang, der gerade am nächsten liegt
+    // Selbst gelaufen (auch außerhalb der Logik): vom Bereich, in dem man den Raum betreten hat, zum Ausgang -> merken
+    if(prev.info&&info&&prev.info.uid!==info.uid&&res!==tr("logNoEdge")&&AT.arrArea&&AT.arrArea.uid===prev.info.uid){
+      const e=edgePair(prev,now),dA=e&&pickDoor(prev,e.sA);
+      if(dA&&dA.area!==AT.arrArea.area)learnWalk(prev.info.uid,AT.arrArea.area,dA.area);
+    }
     AT.arrArea=null;
     if(prev.info&&info&&prev.info.uid!==info.uid&&res!==tr("logNoEdge")){   // durch einen Ausgang: dessen Bereich
       const e=edgePair(prev,now),dB=e&&pickDoor(now,e.sB);if(dB)AT.arrArea={uid:info.uid,area:dB.area};

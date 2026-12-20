@@ -52,6 +52,38 @@ doneDK:
     """))
     rom.patch(0x03, 0x24B7, "3E", "3E")  # sanity check
 
+    # Kompass-Signal: Im Original piept der Kompass in jedem Raum mit dem Ereignis "Schlüssel fällt" ($80),
+    # auch wenn dort ein anderes Item liegt. Jetzt nur noch, wenn dort ein Schlüssel des eigenen Dungeons liegt
+    # (CompassDroppedKeyCheck, Tabelleneintrag $21 in bank3e.asm/main.asm).
+    # Beim Raumwechsel per Bildlauf (room_transition.asm):
+    rom.patch(0x02, 0x39AC, "FE1A280CFE192808FA8EC1E6E0FE80C0", ASM("""
+        sub  $19
+        cp   $02
+        jr   c, hasKey
+        ld   a, $21
+        rst  8
+        ld   a, e
+        and  a
+        ret  z
+hasKey:
+    """), fill_nop=True)
+    # Beim Raum-Laden ohne Bildlauf (world_handler.asm, z. B. Dungeon-Eingang, Sturz); bei $44A6 wird noch das Tileset gesetzt:
+    rom.patch(0x01, 0x0484, "FE1A280DFE192809FA8EC1E6E0FE802011", ASM("""
+        sub  $19
+        cp   $02
+        jr   c, hasKey
+        ld   a, $21
+        rst  8
+        ld   a, e
+        and  a
+        jp   z, $44A6
+hasKey:
+    """, 0x4484), fill_nop=True)
+    # Die Original-Truhentabelle (Bank $14, $0560 + Raum) führt diese Schlüssel-Drop-Räume als Small Key ($1A),
+    # obwohl dort keine Truhe steht. Sonst piept der Kompass dort immer, egal was fällt.
+    for room in (0x116, 0x154, 0x155, 0x169):
+        rom.patch(0x14, 0x0560 + room, "1A", "00")
+
     # Mark all dropped keys as keys by default.
     for n in range(0x316):
         rom.banks[0x3E][0x3800 + n] = 0x1A

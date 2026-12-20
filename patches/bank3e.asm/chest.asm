@@ -1098,3 +1098,22 @@ GetRoomItem:
     ld   a, [hl]
     ldh  [hActiveEntitySpriteVariant], a
     ret
+
+; Kompass: Liegt in diesem Raum ein fallender Schlüssel (Raum-Ereignis EFFECT_DROP_KEY = $80) des eigenen Dungeons?
+; Ergebnis in e: $FF = ja ($1A Small Key oder $19 Nightmare Key), $00 = nein. Über e, weil rst 8 beim Rücksprung
+; a und die Flags wiederherstellt (pop af). Fremde Dungeon-Schlüssel stehen als nummerierte IDs in der Tabelle und
+; lösen daher kein Signal aus, wie bei Truhen.
+CompassDroppedKeyCheck:
+    ld   e, $00
+    ld   a, [$C18E] ; wRoomEvent
+    and  $E0
+    cp   $80
+    ret  nz
+    ld   hl, $7800
+    call OffsetPointerByRoomNumber
+    ld   a, [hl]
+    sub  $19
+    cp   $02
+    sbc  a
+    ld   e, a
+    ret

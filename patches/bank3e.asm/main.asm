@@ -37,6 +37,7 @@ MainJumpTable:
         dw   DungeonChecksSlideIn                 ; 1E
         dw   DungeonChecksUnused                  ; 1F
         dw   DungeonSheetRequest                  ; 20
+        dw   CompassDroppedKeyCheck               ; 21
 
 StartGameMarinMessage:
         ; Injection to reset our frame counter

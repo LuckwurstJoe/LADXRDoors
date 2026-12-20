@@ -255,6 +255,9 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
 [Always] You can always steal from the shop.
 [Never] You can never steal from the shop.
 [GGS] Glitches get stitches, do not try to rob the shopkeeper by S&Q..."""),
+            Setting('warps', 'Special', 'y', 'Warps', options=[('vanilla', '', 'Vanilla'), ('improved', 'i', 'Improved'), ('improvedadditional', 'a', 'Improved Additional')], default='vanilla',
+                description="""[Improved] Falling into a warp opens the map: choose any warp you have already visited (marked with a swirl) and press B.
+[Improved Additional] Improved, plus two extra warps: in the pond near Mamu and next to the hut on the mountain near D7."""),
             Setting('evilshop', 'Special', 'v', 'Evil shop', options=[('', '', 'Disabled'), ('enabled', 'e', 'Enabled')], default='',
                 description='Replaces the grandpa house with an evil shop, where you can sell heart pieces.'),
             Setting('bowwow', 'Special', 'g', 'Good boy mode', options=[('normal', '', 'Disabled'), ('always', 'a', 'Enabled'), ('swordless', 's', 'Enabled (swordless)')], default='normal',
@@ -286,7 +289,7 @@ Turns all the phone booths into extra shops, and lowers the prices, and allows b
             Setting('quickswap', 'User options', 'Q', 'Quickswap', options=[('none', '', 'Disabled'), ('a', 'a', 'Swap A button'), ('b', 'b', 'Swap B button')], default='none',
                 description='Adds that the select button swaps with either A or B. The item is swapped with the top inventory slot. The map is not available when quickswap is enabled.',
                 aesthetic=True),
-            Setting('textmode', 'User options', 'f', 'Text mode', options=[('fast', '', 'Fast'), ('default', 'd', 'Normal'), ('none', 'n', 'No-text'), ('notextbox', 'b', 'No text boxes')], default='fast',
+            Setting('textmode', 'User options', 'f', 'Text mode', options=[('fast', 'f', 'Fast'), ('default', 'd', 'Normal'), ('none', 'n', 'No-text'), ('notextbox', 'b', 'No text boxes')], default='notextbox',
                 description="""[Fast] Makes text appear twice as fast.
 [No-Text] Removes all text from the game
 [No text boxes] Removes the text box when receiving an item (chests, dropped items, trade items)""", aesthetic=True),
@@ -352,7 +355,7 @@ Turns all the phone booths into extra shops, and lowers the prices, and allows b
                     setting.value = True
                 elif setting.options:
                     for option_key, option_short, option_label in setting.options:
-                        if option_key != setting.default and value[index:].startswith(option_short):
+                        if (option_key != setting.default or option_short) and value[index:].startswith(option_short):   # Standard mit Kürzel: alte Strings
                             setting.value = option_key
                             index += len(option_short)
                             break

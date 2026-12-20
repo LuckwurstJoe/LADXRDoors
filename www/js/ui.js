@@ -201,7 +201,7 @@ function loadShortSettingsString(sss)
                 if (e) e.value = true;
             } else if (s.options) {
                 for(var o of s.options) {
-                    if (o.key != s.default && sss.substr(idx).startsWith(o.short)) {
+                    if ((o.key != s.default || o.short) && sss.substr(idx).startsWith(o.short)) {   // Standard mit Kürzel: alte Strings
                         if (e) e.value = o.key;
                         idx += o.short.length;
                         break;

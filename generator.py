@@ -60,6 +60,7 @@ import patches.maze
 import patches.tradeSequence
 import patches.alttp
 import patches.colorBook
+import patches.warps
 import hints
 import locations.keyLocation
 
@@ -318,6 +319,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         patches.core.addFrameCounter(rom, len([spot for spot in item_list if type(spot) != locations.keyLocation.KeyLocation]))
 
     patches.core.warpHome(rom, settings.overworld == "dungeonchain" or settings.entranceshuffle in ("chaos", "insane", "madness"))  # Needs to be done after setting the start location.
+    if settings.warps != 'vanilla' and settings.overworld in ('normal', 'nodungeons'):   # andere Oberwelten haben die Teleporter nicht
+        patches.warps.addWarpImprovements(rom, settings.warps == 'improvedadditional')   # nach warpHome (Bank 1 ab $7E7B)
     patches.titleScreen.setRomInfo(rom, binascii.hexlify(seed).decode("ascii").upper(), settings)
     patches.endscreen.updateEndScreen(rom)
     patches.aesthetics.updateSpriteData(rom)

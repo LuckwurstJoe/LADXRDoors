@@ -765,6 +765,32 @@ var options =
   ]
  },
  {
+  "key": "warps",
+  "category": "Special",
+  "short_key": "y",
+  "label": "Warps",
+  "description": "[Improved] Falling into a warp opens the map: choose any warp you have already visited (marked with a swirl) and press B.\n[Improved Additional] Improved, plus two extra warps: in the pond near Mamu and next to the hut on the mountain near D7.",
+  "aesthetic": false,
+  "default": "vanilla",
+  "options": [
+   {
+    "key": "vanilla",
+    "short": "",
+    "label": "Vanilla"
+   },
+   {
+    "key": "improved",
+    "short": "i",
+    "label": "Improved"
+   },
+   {
+    "key": "improvedadditional",
+    "short": "a",
+    "label": "Improved Additional"
+   }
+  ]
+ },
+ {
   "key": "evilshop",
   "category": "Special",
   "short_key": "v",
@@ -940,11 +966,11 @@ var options =
   "label": "Text mode",
   "description": "[Fast] Makes text appear twice as fast.\n[No-Text] Removes all text from the game\n[No text boxes] Removes most of the text boxes from the game when receiving an item",
   "aesthetic": true,
-  "default": "fast",
+  "default": "notextbox",
   "options": [
    {
     "key": "fast",
-    "short": "",
+    "short": "f",
     "label": "Fast"
    },
    {

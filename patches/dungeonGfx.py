@@ -37,6 +37,23 @@ def set_home(rom, room, home):
     rom.banks[0x3E][addr] = value & 0x0F | home << 4 if room & 1 else value & 0xF0 | home
 
 
+def installReadHelper(rom):
+    """Lesehilfe in Bank 0 (rst $28): a = Bank, hl = Adresse -> a = Byte, kehrt immer nach Bank $3E zurück.
+    Für den Code in Bank $3E (Door Shuffle, Kachel-Nachladen, Tür-Kacheln), daher immer eingebaut."""
+    code = ASM("""
+        call $080C
+        ld   a, [hl]
+        push af
+        ld   a, $3E
+        call $080C
+        pop  af
+        ret
+    """)
+    data = bytes.fromhex(code.decode() if isinstance(code, (bytes, bytearray)) else code)   # ASM liefert Hex-Text
+    if bytes(rom.banks[0x00][0x0028:0x0028 + len(data)]) != data:
+        rom.patch(0x00, 0x0028, "00" * len(data), data.hex())
+
+
 def apply(rom, settings):
     if getattr(settings, "doorshuffle", "") != "full":
         return

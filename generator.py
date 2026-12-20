@@ -125,6 +125,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         patches.witch.updateWitch(rom)
     patches.softlock.fixAll(rom)
     patches.dungeonChecks.apply(rom, logic)
+    patches.dungeonGfx.installReadHelper(rom)   # rst $28 (auch für die Tür-Kacheln, dungeongfx.asm)
     patches.dungeonGfx.apply(rom, settings)
     if logic.world_setup.door_layouts:
         patches.doorShuffle.apply(rom, logic.world_setup.door_layouts)

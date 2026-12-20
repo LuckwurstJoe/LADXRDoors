@@ -21,11 +21,97 @@
 ; Heimat-Dungeon, sobald der Farb-Dungeon beteiligt ist, sonst vom aktuellen Dungeon.
 
 DungeonGfxMainLoop:
+        call DungeonDoorTiles
         call DungeonSwitchBlockFix
         call DungeonSheetPending
         call DungeonGfxUpdate
         call $7000           ; DungeonKeysUpdate (dungeonkeys.asm, statusBar.py)
         jp   MainLoop
+
+; Nightmare-Tür (Kacheln $A4/$A5) und Drehtür ($B1/$B2) zeigen auf dieselben vier Raum-Kacheln $00-$03 ($9000).
+; Welche Tür man sieht, bestimmt der Raum-Kachelsatz. Der Farb-Dungeon lädt ihn nie (außer in seinem Eingang 312),
+; dort bleibt die Grafik des zuletzt geladenen Satzes stehen (auch im Original). Und der Door Shuffle setzt Drehtüren
+; auch in Räume, deren Kachelsatz dort etwas anderes hat. Deshalb: Ist der Raum fertig geladen und steht in seiner oberen
+; Reihe eine dieser Türen, die passenden vier Kacheln aus dem Kachelsatz eines Original-Raums schreiben
+; (Drehtür: Satz $0B wie D1 114, Nightmare-Tür: Satz $0A wie D1 10B; Bank $2D = DungeonsTiles auf dem GBC).
+; Einmal je Raum und Kachelsatz ($DD8E Raum, $DD8F Karte, $DD90 Kachelsatz).
+DungeonDoorTiles:
+        ld   a, [$DBA5]      ; wIsIndoor
+        and  a
+        jr   z, .forget
+        ld   a, [$DB95]      ; wGameplayType
+        cp   $0B
+        jr   nz, .forget
+        ld   a, [$C124]      ; wRoomTransitionState: Bildlauf läuft
+        and  a
+        ret  nz
+        ldh  a, [$FF90]      ; hNeedsUpdatingBGTiles: Kacheln werden noch geladen
+        and  a
+        ret  nz
+        ldh  a, [$FFF9]      ; hIsSideScrolling
+        and  a
+        ret  nz
+        ld   hl, $DD8E
+        ldh  a, [$FFF6]      ; hMapRoom
+        cp   [hl]
+        jr   nz, .new
+        inc  hl
+        ldh  a, [$FFF7]      ; hMapId
+        cp   [hl]
+        jr   nz, .new
+        inc  hl
+        ldh  a, [$FF94]      ; hWorldTileset
+        cp   [hl]
+        ret  z
+.new:
+        ldh  a, [$FFF6]
+        ld   [$DD8E], a
+        ldh  a, [$FFF7]
+        ld   [$DD8F], a
+        ldh  a, [$FF94]
+        ld   [$DD90], a
+        ld   hl, $D711       ; wRoomObjects, obere Reihe
+        ld   c, $0A
+.scan:
+        ld   a, [hl+]
+        cp   $B1
+        jr   z, .oneway
+        cp   $A4
+        jr   z, .boss
+        dec  c
+        jr   nz, .scan
+        ret
+.oneway:
+        ld   hl, $5B00
+        jr   .go
+.boss:
+        ld   hl, $5A00
+.go:
+        ld   de, $9000
+        ld   bc, $2D40       ; b = Bank, c = $40 Bytes (4 Kacheln)
+.copy:
+        ld   a, b
+        rst  $28             ; a = [Bank b : hl]
+        inc  hl
+        push bc
+        ld   b, a
+        di
+.wait:
+        ldh  a, [$FF41]      ; rSTAT: Modus 2/3 -> VRAM evtl. gesperrt
+        and  $02
+        jr   nz, .wait
+        ld   a, b
+        ld   [de], a
+        ei
+        pop  bc
+        inc  de
+        dec  c
+        jr   nz, .copy
+        ret
+.forget:
+        ld   a, $FF
+        ld   [$DD8E], a
+        ret
 
 ; Schalterblöcke: Lädt ein Raumwechsel einen anderen Raum-Kachelsatz (bei gemischten Türen häufig), überschreibt er
 ; die Kacheln der Schalterblöcke ($9040-$90BF) mit der Grundstellung. Steht der Schalter anders, sähen hohe Blöcke

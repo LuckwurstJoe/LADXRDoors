@@ -47,5 +47,12 @@ giveItems:
         ld   [hl], $09
     """), fill_nop=True)
 
+    # Beim Ansprechen setzt die Fee wTransitionSequenceCounter ($C16B) auf 0. Normalerweise setzt das Öffnen
+    # des Dialogs ihn gleich wieder auf 4 (bank $14, DialogOpenAnimationStart). Das unterbleibt aber, wenn
+    # wObjectAffectingBGPalette ($C3CB) noch von einem Fackelraum gesetzt ist (z. B. im Full-Door-Shuffle,
+    # wo D0 Fackelräume aus anderen Dungeons enthält). Dann ignoriert das Spiel jede Taste (ReadJoypadState
+    # verlangt $C16B = 4) und der Dialog bleibt stehen. Den Counter also nicht anfassen.
+    rom.patch(0x36, 0x1108, ASM("ld [$C16B], a"), "", fill_nop=True)
+
     rom.banks[0x36][0x11BF] = 0x87
     rom.banks[0x36][0x11C0] = 0x88

@@ -211,17 +211,9 @@ def apply(rom, layouts):
     assert not any(bank[TABLE_START:TABLE_START + TABLE_SIZE]), "Bank $37 ab $6000 ist nicht mehr frei"
     bank[TABLE_START:TABLE_START + len(table)] = table
 
-    # Lesehilfe in Bank 0 (rst $28): a = Bank, hl = Adresse -> a = Byte, kehrt immer nach Bank $3E zurück.
-    # Wird nur aus dem Door-Shuffle-Code in Bank $3E aufgerufen.
-    rom.patch(0x00, 0x0028, "00" * 12, ASM("""
-        call $080C
-        ld   a, [hl]
-        push af
-        ld   a, $3E
-        call $080C
-        pop  af
-        ret
-    """))
+    # Lesehilfe in Bank 0 (rst $28): steht schon (patches/dungeonGfx.py, installReadHelper)
+    import patches.dungeonGfx
+    patches.dungeonGfx.installReadHelper(rom)
 
     # 3) Hooks
     # Raumwechsel: RoomTransitionPrepareHandler, "xor a / ld [wEggMazeProgress], a"

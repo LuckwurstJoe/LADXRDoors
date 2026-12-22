@@ -193,35 +193,46 @@ DungeonSheetRequest:
         ld   [hl], e
         ret
 
-; Offene Sprite-Kachelsätze laden, sobald A und B fertig sind (einer pro Durchgang, über A)
+; Offene Sprite-Kachelsätze laden, sobald A und B fertig sind: beide auf einmal (über A und B, mehr als zwei können nicht
+; offen sein). Nacheinander fiele der vierte Satz (z.B. Bossräume) auf das erste Bild des Bildlaufs: Der VBlank lädt dann
+; nur Sprites, und die erste gezeichnete Kachelreihe geht verloren.
 DungeonSheetPending:
         ldh  a, [$FF91]
         ld   hl, $C10E
         or   [hl]
         ret  nz
         ld   hl, $C193       ; wLoadedEntitySpritesheets
-        ld   c, $00
+        ld   bc, $0000       ; b = schon angefordert, c = Platz
 .loop:
         ld   a, [hl]
         cp   $FE
-        jr   z, .found
-        inc  hl
-        inc  c
-        ld   a, c
-        cp   $04
-        jr   nz, .loop
-        ret
-.found:
+        jr   nz, .next
         ld   a, c
         add  a, $84
         ld   e, a
         ld   d, $DD
         ld   a, [de]
         ld   [hl], a
+        ld   a, b
+        and  a
+        jr   nz, .second
+        inc  b
         ld   a, c
-        ld   [$C197], a
+        ld   [$C197], a      ; wEntityTilesSpriteslotIndexA
         ld   a, $01
-        ldh  [$FF91], a
+        ldh  [$FF91], a      ; hNeedsUpdatingEntityTilesA
+.next:
+        inc  hl
+        inc  c
+        ld   a, c
+        cp   $04
+        jr   nz, .loop
+        ret
+.second:
+        ld   a, c
+        ld   [$C10D], a      ; wEntityTilesSpriteslotIndexB
+        ld   a, $01
+        ld   [$C10E], a      ; wNeedsUpdatingEntityTilesB
         ret
 
 DungeonGfxUpdate:

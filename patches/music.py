@@ -65,7 +65,7 @@ def shiftedMusic(rom):
 
 def importMusic(rom, rnd, music_directory):
     directory = os.path.join(os.path.dirname(__file__), "..", "music", music_directory)
-    song_files = os.listdir(directory)
+    song_files = sorted(os.listdir(directory))   # sortiert: gleicher Seed = gleiche Musik auf jedem Rechner
     rnd.shuffle(song_files)
     songs_a = musicData.MusicData(rom, 0x1B, 0x0077, 0x30)
     songs_b = musicData.MusicData(rom, 0x1E, 0x007F, 0x40)

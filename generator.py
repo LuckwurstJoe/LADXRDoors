@@ -129,6 +129,10 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.dungeonGfx.apply(rom, settings)
     if logic.world_setup.door_layouts:
         patches.doorShuffle.apply(rom, logic.world_setup.door_layouts)
+        if logic.world_setup.sidescroll is not None:
+            # Sidescroller Shuffle: Treppen-Warps umschreiben (vor roomMix, das zieht sie bei "Full" auf die neuen Plätze nach)
+            import doorshuffle.sidescroll
+            doorshuffle.sidescroll.apply(rom, logic.world_setup.sidescroll)
         patches.dungeonGfx.fix_inherited_tilesets(rom)
         patches.dungeonGfx.fix_spritesheets(rom)
         for nr, lay in sorted(logic.world_setup.door_layouts.items()):

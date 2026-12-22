@@ -127,7 +127,7 @@ loadLoop2:
     ret
     """), fill_nop=True)
 
-    cats = [f for f in os.listdir(os.path.join(os.path.dirname(__file__), "cats")) if f.endswith(".bin")]
+    cats = sorted(f for f in os.listdir(os.path.join(os.path.dirname(__file__), "cats")) if f.endswith(".bin"))   # sortiert: sonst je nach Rechner ein anderes Bild
     filename = random.choice(cats)
     data = open(os.path.join(os.path.dirname(__file__), "cats", filename), "rb").read()
     assert len(data) < 0x2400, filename

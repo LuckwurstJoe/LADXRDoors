@@ -18,7 +18,7 @@ UNITS = {
     "202": dict(pos=(1, 4), cells={(0, 0): 0x202},
         slots=[("202.U1", (0, 0), "U", "opening", [2], "e1"), ("202.U2", (0, 0), "U", "opening", [7], "e2"), ("202.L1", (0, 0), "L", "opening", [1], "e3"), ("202.L2", (0, 0), "L", "opening", [3], "e4"), ("202.R", (0, 0), "R", "opening", [1], "e5")],
         areas=['e1', 'e2', 'e3', 'e4', 'e5', 'treppe', 'up0'],
-        inner=[("e3", "up0", None, None), ("e5", "up0", None, None), ("e1", "e2", 'PEGS1', 'PEGS1'), ("e1", "e4", None, 'PEGS1'), ("e1", "treppe", None, None), ("e2", "e4", 'PEGS1', 'PEGS1'), ("e2", "treppe", None, None), ("e4", "treppe", 'PEGS1', 'PEGS1'), ("e1", "up0", False, 'PEGS1'), ("e2", "up0", False, 'PEGS1'), ("e4", "up0", False, 'PEGS1'), ("treppe", "up0", False, None)],
+        inner=[("e3", "up0", None, None), ("e5", "up0", None, None), ("e1", "e2", 'PEGS1', 'PEGS1'), ("e1", "e4", None, 'PEGS1'), ("e1", "treppe", None, 'PEGS1'), ("e2", "e4", 'PEGS1', 'PEGS1'), ("e2", "treppe", None, 'PEGS1'), ("e4", "treppe", 'PEGS1', 'PEGS1'), ("e1", "up0", False, 'PEGS1'), ("e2", "up0", False, 'PEGS1'), ("e4", "up0", False, 'PEGS1'), ("treppe", "up0", False, None)],
         checks=[], notes=[]),
     "203": dict(pos=(2, 4), cells={(0, 0): 0x203},
         slots=[("203.L", (0, 0), "L", "opening", [1], "e1"), ("203.R1", (0, 0), "R", "opening", [1], "e2"), ("203.R2", (0, 0), "R", "opening", [3], "e3")],
@@ -53,7 +53,7 @@ UNITS = {
     "209": dict(pos=(0, 6), cells={(0, 0): 0x209},
         slots=[("209.O1", (0, 0), "O", "opening", [1], "e1"), ("209.O2", (0, 0), "O", "opening", [3], "e2"), ("209.U1", (0, 0), "U", "opening", [1], "e3"), ("209.U2", (0, 0), "U", "opening", [3], "e4"), ("209.R", (0, 0), "R", "opening", [3], "e5")],
         areas=['e1', 'e2', 'e3', 'e4', 'e5', 'treppe', 'truhe', 'up0'],
-        inner=[("e1", "up0", None, None), ("e3", "up0", None, None), ("e2", "e4", 'PEGS1', 'PEGS1'), ("e2", "e5", None, None), ("e2", "treppe", 'PEGS1', 'PEGS1'), ("e2", "truhe", None, None), ("e4", "e5", 'PEGS1', 'PEGS1'), ("e4", "treppe", 'PEGS1', 'PEGS1'), ("e4", "truhe", 'PEGS1', 'PEGS1'), ("e5", "treppe", 'PEGS1', 'PEGS1'), ("e5", "truhe", None, None), ("treppe", "truhe", 'PEGS1', 'PEGS1'), ("e2", "up0", False, None), ("e4", "up0", False, None), ("e5", "up0", False, None), ("treppe", "up0", False, 'PEGS1'), ("truhe", "up0", False, None)],
+        inner=[("e1", "up0", None, None), ("e3", "up0", None, None), ("e2", "e4", 'PEGS1', 'PEGS1'), ("e2", "e5", None, None), ("e2", "treppe", 'PEGS1', 'PEGS1'), ("e2", "truhe", 'PEGS0', None), ("e4", "e5", 'PEGS1', 'PEGS1'), ("e4", "treppe", 'PEGS1', 'PEGS1'), ("e4", "truhe", False, 'PEGS1'), ("e5", "treppe", 'PEGS1', 'PEGS1'), ("e5", "truhe", 'PEGS0', None), ("treppe", "truhe", False, 'PEGS1'), ("e2", "up0", False, None), ("e4", "up0", False, None), ("e5", "up0", False, None), ("treppe", "up0", False, 'PEGS1'), ("truhe", "up0", False, 'PEGS0')],
         checks=[("truhe", "chest", 0x209, None)], notes=[]),
     "20A": dict(pos=(1, 6), cells={(0, 0): 0x20A},
         slots=[("20A.O1", (0, 0), "O", "opening", [2], "e1"), ("20A.O2", (0, 0), "O", "opening", [7], "e2"), ("20A.O3", (0, 0), "O", "opening", [9], "e3"), ("20A.L", (0, 0), "L", "opening", [3], "e4"), ("20A.R1", (0, 0), "R", "opening", [0], "e5"), ("20A.R2", (0, 0), "R", "opening", [3], "e6")],
@@ -138,7 +138,7 @@ UNITS = {
     "21A": dict(pos=(3, 2), cells={(0, 0): 0x21A},
         slots=[("21A.O", (0, 0), "O", "opening", [8], "e1"), ("21A.U1", (0, 0), "U", "opening", [0], "e2"), ("21A.U2", (0, 0), "U", "opening", [6], "e3"), ("21A.L", (0, 0), "L", "opening", [3], "e4")],
         areas=['e1', 'e2', 'e3', 'e4', 'truhe', 'treppe', 'schalter', 'up0', 'loch1'],
-        inner=[("e2", "up0", None, None), ("e4", "up0", None, None), ("e1", "e3", 'PEGS1', 'PEGS0'), ("e1", "treppe", None, None), ("e1", "schalter", 'PEGS1', 'PEGS1'), ("e1", "truhe", 'PEGS1', 'PEGS1'), ("e3", "treppe", None, None), ("e3", "schalter", None, None), ("e3", "truhe", None, None), ("schalter", "treppe", 'PEGS1', 'PEGS1'), ("treppe", "truhe", 'PEGS1', 'PEGS1'), ("schalter", "truhe", 'PEGS1', 'PEGS1'), ("e1", "up0", False, None), ("e3", "up0", False, None), ("treppe", "up0", False, None), ("e1", "loch1", 'PEGS1', False), ("e3", "loch1", None, False)],
+        inner=[("e2", "up0", None, None), ("e4", "up0", None, None), ("e1", "e3", 'PEGS1', 'PEGS0'), ("e1", "treppe", None, 'PEGS0'), ("e1", "schalter", 'PEGS1', False), ("e1", "truhe", 'PEGS1', 'PEGS0'), ("e3", "treppe", None, 'PEGS1'), ("e3", "schalter", None, 'PEGS1'), ("e3", "truhe", None, None), ("schalter", "treppe", 'PEGS1', 'PEGS1'), ("treppe", "truhe", 'PEGS1', 'PEGS1'), ("schalter", "truhe", 'PEGS1', 'PEGS1'), ("e1", "up0", False, 'PEGS0'), ("e3", "up0", False, None), ("treppe", "up0", False, None), ("e1", "loch1", 'PEGS1', False), ("e3", "loch1", None, False)],
         checks=[("truhe", "chest", 0x21A, None)], notes=[]),
     "21B": dict(pos=(0, 3), cells={(0, 0): 0x21B},
         slots=[("21B.O", (0, 0), "O", "opening", [6], "e1"), ("21B.R", (0, 0), "R", "opening", [4], "e2")],
@@ -148,17 +148,17 @@ UNITS = {
     "21C": dict(pos=(1, 3), cells={(0, 0): 0x21C},
         slots=[("21C.O1", (0, 0), "O", "bomb", [2], "e1"), ("21C.O2", (0, 0), "O", "opening", [5], "e2"), ("21C.L", (0, 0), "L", "opening", [4], "e3"), ("21C.R", (0, 0), "R", "opening", [5], "e4")],
         areas=['e1', 'e2', 'e3', 'e4', 'truhe', 'up0', 'loch1', 'loch1'],
-        inner=[("e1", "up0", None, None), ("e2", "up0", None, None), ("e3", "e4", None, None), ("truhe", "up0", None, 'TOAKCHEST')],
+        inner=[("e1", "up0", None, None), ("truhe", "e2", None, False), ("e3", "e4", None, None), ("up0", "truhe", 'TOAKCHEST', False), ("up0", "loch1", None, False), ("e2", "loch1", None, False)],
         checks=[("truhe", "chest", 0x21C, None), ("up0", "owl", 0x21C, None), ("e3", "flag", 'D7_TOAK_CLEAR', 'THREEOFAKIND')], notes=[]),
     "21D": dict(pos=(2, 3), cells={(0, 0): 0x21D},
         slots=[("21D.O1", (0, 0), "O", "opening", [4], "e1"), ("21D.O2", (0, 0), "O", "opening", [9], "e2"), ("21D.L", (0, 0), "L", "opening", [5], "e3"), ("21D.R1", (0, 0), "R", "opening", [0], "e4"), ("21D.R2", (0, 0), "R", "opening", [3], "e5")],
         areas=['e1', 'e2', 'e3', 'e4', 'e5', 'treppe', 'schalter', 'up0'],
-        inner=[("e2", "up0", None, None), ("e4", "up0", None, None), ("e1", "schalter", None, None), ("e3", "e5", 'PEGS0', None), ("e3", "treppe", None, None), ("e5", "treppe", None, None), ("e3", "up0", False, None), ("e5", "up0", False, None)],
+        inner=[("e2", "up0", None, None), ("e4", "up0", None, None), ("e1", "schalter", None, None), ("e3", "e5", 'PEGS0', None), ("e3", "treppe", None, None), ("e5", "treppe", None, 'PEGS0'), ("e3", "up0", False, None), ("e5", "up0", False, None)],
         checks=[], notes=[]),
     "21E": dict(pos=(3, 3), cells={(0, 0): 0x21E},
         slots=[("21E.O1", (0, 0), "O", "opening", [0], "e1"), ("21E.O2", (0, 0), "O", "opening", [6], "e2"), ("21E.L1", (0, 0), "L", "opening", [0], "e3"), ("21E.L2", (0, 0), "L", "opening", [3], "e4")],
         areas=['e1', 'e2', 'e3', 'e4', 'up0'],
-        inner=[("e1", "up0", None, None), ("e3", "up0", None, None), ("e2", "e4", 'PEGS0', 'PEGS1'), ("e2", "up0", 'LOCK', None), ("e4", "up0", 'LOCK', None)],
+        inner=[("e1", "up0", None, None), ("e3", "up0", None, None), ("e2", "e4", 'PEGS0', 'PEGS1'), ("e2", "up0", 'LOCK', 'PEGS1'), ("e4", "up0", 'LOCK', None)],
         checks=[], notes=[]),
     "oben": dict(fixed=(4, 0), pos=(4, 0), cells={(3, 0): 0x2E8, (1, 1): 0x22B, (2, 1): 0x22C, (3, 1): 0x2F8, (1, 2): 0x22D, (2, 2): 0x22E, (1, 4): 0x21F, (2, 4): 0x220, (0, 5): 0x221, (1, 5): 0x222, (2, 5): 0x223, (3, 5): 0x224, (0, 6): 0x225, (1, 6): 0x226, (2, 6): 0x227, (3, 6): 0x228, (1, 7): 0x229, (2, 7): 0x22A},
         slots=[],
@@ -216,11 +216,13 @@ SWITCHES = [("208", "schalter"), ("21A", "schalter"), ("21D", "schalter")]   # K
 # Eisenkugel: mit der Kugel in der Hand gehen keine Items; man kann sie aber werfen (über Grube/Stacheln) und mit
 # Feder folgen. Ablegen geht (das Spiel merkt sich Raum und Position), umschalten also auch über Treppen.
 # Drei Gleiche (21C): Gegner unten besiegen, dann ohne Etagenwechsel nach oben links, von dort Fanghaken zur Truhe.
+# max_doors: Das Spiel merkt sich nur 6 Räume (01:5F02). Beim sechsten anderen Raum erscheinen die Gegner wieder, also
+# höchstens 5 Räume dazwischen = 6 Übergänge bis zurück in 21C.
 # Hinunterspringen (Kante, Absatz): mit der Kugel in der Hand nicht möglich
 DROPS = [('201', 'up0', 'e2'), ('201', 'up0', 'e4'), ('201', 'e3', 'e2'), ('201', 'e3', 'e4'), ('202', 'up0', 'e1'), ('202', 'up0', 'e2'), ('202', 'up0', 'e4'), ('202', 'up0', 'treppe'), ('203', 'up0', 'e3'), ('203', 'up0', 'treppe'), ('204', 'up0', 'e1'), ('204', 'up0', 'e2'), ('204', 'up0', 'e5'), ('204', 'up1', 'e1'), ('204', 'up1', 'e2'), ('204', 'up1', 'e5'), ('205', 'up0', 'e2'), ('205', 'up0', 'e4'), ('205', 'up0', 'e5'), ('206', 'e10', 'e4'), ('206', 'e10', 'e9'), ('206', 'e5', 'e4'), ('206', 'e5', 'e9'), ('207', 'up0', 'e2'), ('208', 'up0', 'e1'), ('209', 'up0', 'e2'), ('209', 'up0', 'e4'), ('209', 'up0', 'e5'), ('209', 'up0', 'treppe'), ('209', 'up0', 'truhe'), ('20A', 'e1', 'e2'), ('20A', 'e1', 'e6'), ('20A', 'e4', 'e2'), ('20A', 'e4', 'e6'), ('20A', 'up0', 'e2'), ('20A', 'up0', 'e6'), ('20B', 'up0', 'e2'), ('20B', 'up0', 'e5'), ('20C', 'up0', 'e3'), ('20C', 'up0', 'treppe'), ('20D', 'up0', 'e2'), ('20D', 'up0', 'e3'), ('20F', 'up0', 'e1'), ('20F', 'up0', 'e2'), ('20F', 'up0', 'e3'), ('210', 'up0', 'e1'), ('210', 'up0', 'e2'), ('210', 'up0', 'e4'), ('219', 'up0', 'e1'), ('219', 'up0', 'e2'), ('219', 'up0', 'e3'), ('21A', 'up0', 'e1'), ('21A', 'up0', 'e3'), ('21A', 'up0', 'treppe'), ('21D', 'up0', 'e3'), ('21D', 'up0', 'e5'), ('21E', 'up0', 'e2'), ('21E', 'up0', 'e4')]
 ROUTES = {
     "BALL": dict(start=[("216", "kugel")], base=["D7_BALL"], walk_stairs=True, carry=True, free=[None, "BRACELET"], items=["FEATHER", "BOMB"],
                  targets={"PILLAR_NW": ("214", "e1"), "PILLAR_NE": ("215", "saeule"), "PILLAR_SE": ("219", "saeule"), "PILLAR_SW": ("218", "saeule")}),
-    "TOAK": dict(start=[("21C", "e3")], base=["HOOKSHOT", "D7_TOAK_CLEAR"], walk_stairs=False, free=[None, "HOOKSHOT", "BRACELET"],
+    "TOAK": dict(start=[("21C", "e3")], base=["HOOKSHOT", "D7_TOAK_CLEAR"], walk_stairs=False, max_doors=6, free=[None, "HOOKSHOT", "BRACELET"],
                  items=["FEATHER", "BOMB"], targets={"TOAKCHEST": ("21C", "up0")}),
 }

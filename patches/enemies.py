@@ -297,6 +297,28 @@ def readBossMapping(rom):
 
 
 CUE_BALL_ROOM = 0x164   # where the dungeon warp from the entrance arrives above the island (patches/roomMix.py needs it)
+# Bank $19, free space: arrival check for the dungeon warp (see _cueBallArrival)
+CUE_BALL_CODE = 0x3F90
+
+
+def _cueBallArrival(rom, room, map_nr):
+    """19:4342 decides where the dungeon warp drops Link: Y $28 (above the island) in the cue ball room, else Y $48.
+    The original only compares the low byte of the room ($64), which is unique there. Once the cue ball sits in another
+    room the low byte can match a different warp room too (e.g. $128 -> also $228, the D7 warp room: Link lands on the
+    corridor at the top). So also compare the map (hMapId). patches/roomMix.py updates room and map for door shuffle Full."""
+    rom.patch(0x19, 0x0342, "FE643E4820023E28", ASM("call $%04X" % (0x4000 + CUE_BALL_CODE)), fill_nop=True)
+    rom.patch(0x19, CUE_BALL_CODE, "00" * 16, ASM("""
+        cp   $%02X          ; room (low byte) of the cue ball
+        jr   nz, normal
+        ldh  a, [$FFF7]     ; hMapId
+        cp   $%02X          ; map of that room
+        jr   nz, normal
+        ld   a, $28
+        ret
+    normal:
+        ld   a, $48
+        ret
+    """ % (room & 0xFF, map_nr), 0x4000 + CUE_BALL_CODE), fill_nop=True)
 
 
 def changeMiniBosses(rom, mapping):
@@ -413,7 +435,7 @@ def changeMiniBosses(rom, mapping):
             re.entities = [(4, 1, e[2]) if e[2] == 0x61 else e for e in re.entities]
             if any(e[2] == 0x61 for e in re.entities) and \
                     rom.banks[0x19][0x0342:0x034A] == bytes.fromhex("FE643E4820023E28"):
-                rom.patch(0x19, 0x0342, "FE643E4820023E28", "FE%02X3E4820023E28" % (re.room & 0xFF))
+                _cueBallArrival(rom, re.room, target)   # target 0-7 = dungeon = hMapId
                 CUE_BALL_ROOM = re.room
         if name == "ROLLING_BONES" and target == 2:
             # Make rolling bones pass through walls so it does not get stuck here.

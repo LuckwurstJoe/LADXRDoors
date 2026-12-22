@@ -44,6 +44,10 @@ class Randomizer:
             if settings.entranceshuffle not in ("split", "mixed", "wild", "chaos", "insane", "madness") or len(self.__logic.iteminfo_list) == sum(itempool.ItemPool(self.__logic, settings, self.rnd, self.plan != None).toDict().values()):
                 break
 
+        # Door Shuffle "Full": Gebiet der Checks (Hinweise, Spoiler-Log) nach dem Dungeon, in dem der Raum jetzt liegt
+        import doorshuffle.full
+        doorshuffle.full.fix_metadata(self.__logic.world_setup.door_layouts, self.__logic.iteminfo_list)
+
         if self.plan:
             for ii in self.__logic.iteminfo_list:
                 item = self.plan.forced_items.get(ii.nameId.upper(), None)

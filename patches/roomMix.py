@@ -666,8 +666,14 @@ def apply_plan(rom, plan):
         rom.banks[0x19][0x0202 + (d - 1) * 2] = plan.slots[room] & 0xFF
     # Ankunft oberhalb der Insel im Raum mit Cue Ball (patches/enemies.py): Vergleich mit dem neuen Platz des Raums
     import patches.enemies
+    cue = patches.enemies.CUE_BALL_ROOM
     if rom.banks[0x19][0x0342] == 0xFE:
-        rom.banks[0x19][0x0343] = plan.slots.get(patches.enemies.CUE_BALL_ROOM, patches.enemies.CUE_BALL_ROOM) & 0xFF
+        rom.banks[0x19][0x0343] = plan.slots.get(cue, cue) & 0xFF
+    elif rom.banks[0x19][0x0342] == 0xCD:   # mit Kartenprüfung (patches/enemies._cueBallArrival): Platz und Karte
+        code = patches.enemies.CUE_BALL_CODE
+        assert rom.banks[0x19][code] == 0xFE and rom.banks[0x19][code + 6] == 0xFE, "Cue-Ball-Ankunft: unerwarteter Code"
+        rom.banks[0x19][code + 1] = plan.slots.get(cue, cue) & 0xFF
+        rom.banks[0x19][code + 7] = map_of(host[cue]) if cue in host else rom.banks[0x19][code + 7]
 
     set_identity(rom, moves)
     _fix_lava_color(rom)

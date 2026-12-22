@@ -246,24 +246,71 @@ class DoorShuffleDungeon:
             link(p[0], p[1], p[2], False)
 
         # SAME_FLOOR (D3 144): Gegner besiegen, dann ohne Treppe/Etagenwechsel zur Truhe, bevor sie wieder erscheinen.
-        # Eigene Kopie des Dungeons ohne Treppen und Portale; man betritt sie mit dem Besiegen der Gegner.
+        # Das Spiel merkt sich nur 6 Räume (01:5F02): höchstens MAX_DOORS Übergänge bis zurück in den Raum. Eigene Kopie
+        # des Dungeons ohne Treppen und Portale, je Zahl der Übergänge eine Ebene; angelegt werden nur Bereiche, die auf
+        # einem genügend kurzen Weg liegen.
+        MAX_DOORS = 6
         for start, targets, killreq, room in getattr(data, "SAME_FLOOR", ()):
-            layer = {key: Location(dungeon=dnr) for key in loc}
+            edges = {}   # Bereich -> [(Ziel, Bedingung, Übergänge)]
+
+            def edge(a, b, req, doors):
+                peg, rest = peg_split(req)
+                rq = REQ[rest] if rest is not False else False
+                if rq is not False:
+                    for st in states:
+                        if peg is None or peg == st:
+                            edges.setdefault(a + (st,), []).append((b + (st,), rq, doors))
             for uname, u in data.UNITS.items():
                 for a, b, fwd, back in u["inner"]:
-                    link((uname, a), (uname, b), fwd, back, layer)
+                    edge((uname, a), (uname, b), fwd, 0)
+                    edge((uname, b), (uname, a), back, 0)
             if len(states) > 1:
-                for un, ar in getattr(data, "SWITCHES", ()):
-                    layer[(un, ar, 0)].connect(layer[(un, ar, 1)], REQ["SWITCH"], back=REQ["SWITCH"])
+                for sw in getattr(data, "SWITCHES", ()):
+                    for st in states:
+                        edges.setdefault(tuple(sw) + (st,), []).append((tuple(sw) + (1 - st,), REQ["SWITCH"], 0))
             for a, b, typ in lay.connections:
                 ua, sa = lay.slot(a)
                 ub, sb = lay.slot(b)
                 req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
-                link((ua, sa[5]), (ub, sb[5]), req, False if typ in ("oneway", "drop", "loop") else req, layer)
+                edge((ua, sa[5]), (ub, sb[5]), req, 1)
+                edge((ub, sb[5]), (ua, sa[5]), False if typ in ("oneway", "drop", "loop") else req, 1)
+            back_edges = {}
+            for n, lst in edges.items():
+                for m, rq, doors in lst:
+                    back_edges.setdefault(m, []).append((n, rq, doors))
+
+            def distances(graph, first):
+                dist = {n: 0 for n in first}
+                level = list(first)
+                for step in range(MAX_DOORS + 1):
+                    later = []
+                    while level:
+                        n = level.pop()
+                        for m, _, doors in graph.get(n, ()):
+                            if m not in dist and not doors:
+                                dist[m] = step
+                                level.append(m)
+                            elif doors:
+                                later.append(m)
+                    if step < MAX_DOORS:
+                        for m in later:
+                            if m not in dist:
+                                dist[m] = step + 1
+                                level.append(m)
+                return dist
+            fwd_dist = distances(edges, [start + (st,) for st in states])
+            back_dist = distances(back_edges, [t + (st,) for t in targets for st in states])
+            layer = {(n, i): Location(dungeon=dnr) for n in fwd_dist if n in back_dist
+                     for i in range(fwd_dist[n], MAX_DOORS - back_dist[n] + 1)}
+            for (n, i), here in layer.items():
+                for m, rq, doors in edges.get(n, ()):
+                    if (m, i + doors) in layer:
+                        here.connect(layer[m, i + doors], rq, back=False)
+                if n[:2] in targets:
+                    here.connect(spots[room], None, back=False)
             for st in states:
-                loc[start + (st,)].connect(layer[start + (st,)], REQ[killreq], back=False)
-                for t in targets:
-                    layer[t + (st,)].connect(spots[room], None, back=False)
+                if (start + (st,), 0) in layer:
+                    loc[start + (st,)].connect(layer[start + (st,), 0], REQ[killreq], back=False)
 
         # Merker, die der Item-Pool für diesen Dungeon erwartet (itempool.STATIC_DUNGEON_ITEMS), die das
         # Door-Shuffle-Layout aber nicht braucht (z.B. D3_BOMBWALL, D4_BOSS_CLEAR): trotzdem anlegen,
@@ -279,6 +326,8 @@ class DoorShuffleDungeon:
                             if c[1] == "flag":
                                 flags[c[2]] = flags.get(c[2], 0) + 1
         for name, count in itempool.STATIC_DUNGEON_ITEMS.get(dnr, {}).items():
+            if name == "SWITCH7B_RANGE" and options.logic == "casual":
+                continue   # nimmt itempool bei Casual aus dem Pool
             for _ in range(count - flags.get(name, 0)):
                 at = self.final_room if name.endswith("_BOSS_CLEAR") and hasattr(self, "final_room") else self.entrance
                 at.connect(Location(dungeon=dnr).add(KeyLocation(name)), None, back=False)

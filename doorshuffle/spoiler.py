@@ -49,6 +49,10 @@ def describe(nr, lay):
             a, b = b, a
         arrow = "->" if typ in ("oneway", "drop", "loop") else "<->"
         lines.append("Door: %s %s %s %s [%s]" % (DUNGEON_NAME.get(nr, nr), name(a), arrow, name(b), TYPE_NAME.get(typ, typ)))
+    # Sidescroller Shuffle (doorshuffle/sidescroll.py)
+    plan = getattr(lay, "sidescroll", None)
+    if plan is not None:
+        lines += plan.lines(nr)
     return lines
 
 
@@ -96,6 +100,11 @@ def read_from_rom(rom):
             pos = {u["pos"][0] + c[0] + (u["pos"][1] + c[1]) * 8: r
                    for u in data.UNITS.values() for c, r in u["cells"].items()}
         result[nr] = _read_layout(rom, data, mine, pos)
+    # Sidescroller Shuffle: aus den Treppen-Warps zurücklesen
+    from doorshuffle import sidescroll
+    plan = sidescroll.from_rom(rom)
+    for lay in result.values():
+        lay.sidescroll = plan
     return result
 
 

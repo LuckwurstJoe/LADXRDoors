@@ -167,27 +167,7 @@ def _try_connect_areas(data, rnd):
     links = []
     water = set(getattr(data, "WATER_SLOTS", ()))
 
-    # Raster-Position jedes Ausgangs (Raum im 8x8-Raster) für die Nachbar-Regel
-    def gridpos(sid):
-        un, sl = free_all[sid]
-        u = data.UNITS[un]
-        return (u["pos"][0] + sl[1][0], u["pos"][1] + sl[1][1])
-    STEP = {"O": (0, -1), "U": (0, 1), "L": (-1, 0), "R": (1, 0)}
-
-    def fits(a, b):
-        # Wasser-Ausgänge nur untereinander: sonst geht man ohne Flossen von Land direkt ins tiefe Wasser
-        if not (free[a][0] != free[b][0] and free[b][1][2] == OPPOSITE[free[a][1][2]] and ((a in water) == (b in water))):
-            return False
-        # Liegt das Ziel im Original-Nachbarraum auf dieser Seite, nur das Original-Gegenstück (sonst scrollt der
-        # Bildschirm normal in den Nachbarraum, Link taucht aber an einer ganz anderen Stelle auf)
-        pa, pb = gridpos(a), gridpos(b)
-        dx, dy = STEP[free[a][1][2]]
-        if (pa[0] + dx, pa[1] + dy) == pb:
-            sa, sb = free[a][1], free[b][1]
-            ra = set(range(sa[4][0], sa[4][0] + data.WIDTHS.get(sa[0], 2)))
-            rb = set(range(sb[4][0], sb[4][0] + data.WIDTHS.get(sb[0], 2)))
-            return bool(ra & rb)
-        return True
+    partners = _partners(data)
 
     def take(a, b):
         del free[a]
@@ -196,7 +176,7 @@ def _try_connect_areas(data, rnd):
 
     for _ in range(data.MAX_KEY_DOORS):
         conv = [sid for sid, (u, s) in free.items() if s[3] in CONVERTIBLE]
-        pairs = [(a, b) for a in conv for b in conv if a < b and fits(a, b)]
+        pairs = [(a, b) for a in conv for b in conv if a < b and b in partners[a]]
         if not pairs:
             raise DoorShuffleFailed()
         take(*rnd.choice(pairs))
@@ -248,8 +228,8 @@ def _try_connect_areas(data, rnd):
         reach = closure()
         if targets <= reach:
             break
-        opts = [(sid, tid) for sid in free if slot_area[sid] in reach
-                for tid in free if slot_area[tid] not in reach and fits(sid, tid)]
+        new = [tid for tid in free if slot_area[tid] not in reach]
+        opts = [(sid, tid) for sid in free if slot_area[sid] in reach for tid in new if tid in partners[sid]]
         if not opts:
             raise DoorShuffleFailed()
         # Vorausschau: nach dem Verbinden sollen im erreichten Teil für jede Achse (oben/unten, links/rechts),
@@ -279,13 +259,17 @@ def _try_connect_areas(data, rnd):
                         need[AXIS[sl[2]]] += 1
                 info = per_tid[tid] = (front, need, len(g))
             return info
+        scores = {}   # hängt nur vom Ziel und der Achse des Ausgangs ab
         def score(o):
             sid, tid = o
-            front, need, glen = tid_info(tid)
-            f = dict(front)
-            f[AXIS[free[sid][1][2]]] -= 1
-            f[AXIS[free[tid][1][2]]] -= 1
-            return min([f[a] for a in ("v", "h") if need[a]] or [99]), glen
+            key = (tid, AXIS[free[sid][1][2]])
+            if key not in scores:
+                front, need, glen = tid_info(tid)
+                f = dict(front)
+                f[key[1]] -= 1
+                f[AXIS[free[tid][1][2]]] -= 1
+                scores[key] = min([f[a] for a in ("v", "h") if need[a]] or [99]), glen
+            return scores[key]
         scored = [(score(o), o) for o in opts]
         best = max(sc[0] for sc, o in scored)
         if best < 3:
@@ -307,7 +291,7 @@ def _try_connect_areas(data, rnd):
         for sid in rest:
             if sid not in free:
                 continue
-            cands = [tid for tid in free if fits(sid, tid)]
+            cands = [tid for tid in free if tid in partners[sid]]
             if cands:
                 take(sid, rnd.choice(cands))
         if not free:
@@ -463,41 +447,172 @@ def _start(data):
 
 
 def _flags_in(data, areas):
-    return {c[2] for un, u in data.UNITS.items() for c in u["checks"]
-            if c[1] == "flag" and any(n in areas for n in _nodes(data, un, c[0]))}
+    return _index(data).flags_in(areas.bits)
+
+
+class _NodeSet:
+    """Menge von Prüf-Knoten als Bitmuster (Bit = Nummer des Knotens in _Index)"""
+    __slots__ = ("bits", "number")
+
+    def __init__(self, bits, number):
+        self.bits, self.number = bits, number
+
+    def __contains__(self, node):
+        return node in self.number and self.bits >> self.number[node] & 1 == 1
+
+
+class _Index:
+    """Was für die Erreichbarkeit nicht von den Türen abhängt, einmal je Dungeon-Daten vorgerechnet: Knoten nummeriert,
+    und je Knoten, was man von dort ohne Türen erreicht (Bitmuster). Danach muss man nur noch die Türen verfolgen."""
+
+    def __init__(self, data):
+        self.edges = _static_edges(data)
+        nodes = {n: None for un, u in data.UNITS.items() for ar in u["areas"] for n in _nodes(data, un, ar)}
+        nodes.update((n, None) for e in self.edges for n in e[:2])
+        nodes.update((n, None) for n in _nodes(data, *data.ENTRANCE))
+        self.number = {n: i for i, n in enumerate(nodes)}
+
+        def bits(un, ar):
+            return sum(1 << self.number[n] for n in _nodes(data, un, ar))
+        self.start = 1 << self.number[_start(data)]
+        self.goal = bits(*data.ENTRANCE)
+        self.slots = {s[0]: [self.number[n] for n in _nodes(data, un, s[5])] for un, u in data.UNITS.items() for s in u["slots"]}
+        self.flags = {}   # Merker -> Knoten, an denen man ihn bekommt
+        for un, u in data.UNITS.items():
+            for c in u["checks"]:
+                if c[1] == "flag":
+                    self.flags[c[2]] = self.flags.get(c[2], 0) | bits(un, c[0])
+        self.known = {f for e in self.edges for f in FLAG_REQS.get(e[2], ())}
+        # Für _problems: Bereiche (mit Wiederholungen), nötige Bereiche, Bereiche mit Tür, Item-Plätze
+        self.areas = [bits(un, ar) for un, u in data.UNITS.items() for ar in u["areas"]]
+        self.needed = [bits(un, ar) for un, u in data.UNITS.items()
+                       for need in [{c[0] for c in u["checks"]} | set(getattr(data, "REQUIRED_AREAS", {}).get(un, []))]
+                       for ar in u["areas"] if ar in need]
+        self.door_areas = [bits(un, ar) for un, ar in _door_areas(data)]
+        self.spots = [bits(un, c[0]) for un, u in data.UNITS.items() for c in u["checks"] if c[1] in KEY_SPOTS]
+        self.cache = {}
+
+    def flags_in(self, seen):
+        return {f for f, b in self.flags.items() if b & seen}
+
+    def closure(self, allow_locks, reverse, banned, have):
+        """Je Knoten: was man ohne Türen erreicht (starke Zusammenhangskomponenten, Nachfolger zuerst)"""
+        key = (allow_locks, reverse, banned, frozenset(self.known & have))
+        if key in self.cache:
+            return self.cache[key]
+        adj = [[] for _ in self.number]
+        for a, b, req in self.edges:
+            if (allow_locks or req != "LOCK") and req not in banned and all(f in have for f in FLAG_REQS.get(req, ())):
+                a, b = self.number[a], self.number[b]
+                if reverse:
+                    a, b = b, a
+                adj[a].append(b)
+        size = len(adj)
+        result, index, low, stack, count = [0] * size, [-1] * size, [0] * size, [], 0
+        for root in range(size):
+            if index[root] >= 0:
+                continue
+            index[root] = low[root] = count
+            count += 1
+            stack.append(root)
+            work = [(root, iter(adj[root]))]
+            while work:
+                v, it = work[-1]
+                for w in it:
+                    if index[w] < 0:
+                        index[w] = low[w] = count
+                        count += 1
+                        stack.append(w)
+                        work.append((w, iter(adj[w])))
+                        break
+                    if not result[w] and index[w] < low[v]:   # noch auf dem Stapel
+                        low[v] = index[w]
+                else:
+                    work.pop()
+                    if work and low[v] < low[work[-1][0]]:
+                        low[work[-1][0]] = low[v]
+                    if low[v] == index[v]:
+                        members = []
+                        while True:
+                            members.append(stack.pop())
+                            if members[-1] == v:
+                                break
+                        reach = 0
+                        for m in members:
+                            reach |= 1 << m
+                            for w in adj[m]:
+                                reach |= result[w]
+                        for m in members:
+                            result[m] = reach
+        self.cache[key] = result
+        return result
+
+
+def _index(data):
+    cache = data.__dict__.get("_index_cache")
+    if cache is None:
+        cache = data._index_cache = _Index(data)
+    return cache
+
+
+def _door_graph(data, lay, locks, reverse):
+    """Türen des Layouts als (Nachbarlisten der Knoten-Nummern, Bitmuster der Quellen); locks: auch Schlüsseltüren"""
+    key = tuple(lay.connections)
+    cache = getattr(lay, "_door_graph_cache", None)
+    if cache is None or cache[0] != key:
+        cache = lay._door_graph_cache = (key, {})
+    graph = cache[1].get((locks, reverse))
+    if graph is None:
+        slots = _index(data).slots
+        adj, sources = {}, 0
+        for a, b, typ in key:
+            if typ == "key" and not locks:
+                continue
+            both = typ not in ("oneway", "drop", "loop")
+            for x, y in zip(slots[a], slots[b]):
+                if reverse:
+                    x, y = y, x
+                if x in adj:
+                    adj[x].append(y)
+                else:
+                    adj[x] = [y]
+                    sources |= 1 << x
+                if both:
+                    if y in adj:
+                        adj[y].append(x)
+                    else:
+                        adj[y] = [x]
+                        sources |= 1 << y
+        graph = cache[1][locks, reverse] = adj, sources
+    return graph
 
 
 def _reachable(data, lay, allow_locks, reverse=False, flags=None, banned=()):
     """Erreichbare Bereiche. Merker-Bedingungen gelten erst, wenn der Merker gesetzt werden kann:
     vorwärts aus den erreichten Bereichen, rückwärts aus dem übergebenen Satz (vorwärts ermittelt)."""
-    edges = _areas_graph(data, lay)
-    # Nachbarlisten zwischenspeichern (gehören zur aktuellen Kantenliste)
-    cache = getattr(lay, "_adj_cache", None)
-    if cache is None or cache[0] is not edges:
-        cache = lay._adj_cache = (edges, {})
-    adj = cache[1].get(reverse)
-    if adj is None:
-        adj = cache[1][reverse] = {}
-        for a, b, req in edges:
-            if reverse:
-                a, b = b, a
-            adj.setdefault(a, []).append((b, req))
+    index = _index(data)
+    doors, sources = _door_graph(data, lay, bool(allow_locks), bool(reverse))
     # rückwärts: Ziel ist der Eingang in jeder Stellung
-    seen = set(_nodes(data, *data.ENTRANCE)) if reverse else {_start(data)}
+    seen = index.goal if reverse else index.start
     while True:
-        have = flags if reverse else _flags_in(data, seen)
-        todo = list(seen)
-        grew = False
+        have = flags if reverse else index.flags_in(seen)
+        closure = index.closure(bool(allow_locks), bool(reverse), tuple(banned), have)
+        before, todo, seen = seen, seen, 0
         while todo:
-            n = todo.pop()
-            for b, req in adj.get(n, ()):
-                if b not in seen and (allow_locks or req != "LOCK") and req not in banned \
-                        and all(f in have for f in FLAG_REQS.get(req, ())):
-                    seen.add(b)
-                    todo.append(b)
-                    grew = True
-        if reverse or not grew or _flags_in(data, seen) == have:
-            return seen
+            bit = todo & -todo
+            seen |= closure[bit.bit_length() - 1]
+            todo &= ~seen
+        todo = seen & sources
+        while todo:
+            bit = todo & -todo
+            todo ^= bit
+            for n in doors[bit.bit_length() - 1]:
+                if not seen >> n & 1:
+                    new = closure[n] & ~seen
+                    seen |= new
+                    todo |= new & sources
+        if reverse or seen == before or index.flags_in(seen) == have:
+            return _NodeSet(seen, index.number)
 
 
 def _early_ok(data, lay):
@@ -589,52 +704,83 @@ def _route_reach(data, lay, spec, items):
       Sie kann abgelegt werden; zum Umschalten der Schalterblöcke darf man ohne sie auch Treppen nehmen (walk_stairs).
     - Drei Gleiche: nach dem Besiegen der Gegner bis zur Truhe kein Etagenwechsel, auch nicht zum Umschalten.
     - Räume aus anderen Dungeons ("Full"): mit der Kugel nur, was man frei hin und zurück laufen kann."""
-    source = getattr(data, "SOURCE", {})
     ok = set(spec["free"]) | set(items)
 
-    def allowed(req):
+    def expand(a, b, req):
+        """Kante je Stellung der Schalterblöcke; leer, wenn die Bedingung nicht erfüllt ist"""
         st, rest = peg_split(req)
-        return st, (rest in ok)
+        return [(a + (s,), b + (s,)) for s in (0, 1) if st is None or st == s] if rest in ok else ()
 
-    route, walk = {}, {}
-    def add(tbl, a, b, req):
-        st, good = allowed(req)
-        if not good:
-            return
-        for s in (0, 1):
-            if st is None or st == s:
-                tbl.setdefault(a + (s,), []).append(b + (s,))
-    drops = set(getattr(data, "DROPS", ())) if spec.get("carry") else set()
-    for un, u in data.UNITS.items():
-        for a, b, fwd, back in u["inner"]:
-            for x, y, r in (((un, a), (un, b), fwd), ((un, b), (un, a), back)):
-                if r is not False:
-                    if spec.get("carry") and source.get(un, 7) != 7 and (fwd is False or back is False or peg_split(r)[1] is not None):
-                        pass
-                    elif (un, x[1], y[1]) not in drops:      # mit der Kugel in der Hand nicht hinunterspringen
-                        add(route, x, y, r)
-                    add(walk, x, y, r)
+    # Was nicht von den Türen abhängt, nur einmal je Dungeon-Daten, Weg und Items aufbauen
+    static = data.__dict__.setdefault("_route_static_cache", {})
+    key = (tuple(spec["targets"]), tuple(sorted(items)))
+    if key not in static:
+        source = getattr(data, "SOURCE", {})
+        route, walk = {}, {}
+
+        def add(tbl, a, b, req):
+            for x, y in expand(a, b, req):
+                tbl[x] = tbl.get(x, ()) + (y,)
+        drops = set(getattr(data, "DROPS", ())) if spec.get("carry") else set()
+        for un, u in data.UNITS.items():
+            for a, b, fwd, back in u["inner"]:
+                for x, y, r in (((un, a), (un, b), fwd), ((un, b), (un, a), back)):
+                    if r is not False:
+                        if spec.get("carry") and source.get(un, 7) != 7 and (fwd is False or back is False or peg_split(r)[1] is not None):
+                            pass
+                        elif (un, x[1], y[1]) not in drops:      # mit der Kugel in der Hand nicht hinunterspringen
+                            add(route, x, y, r)
+                        add(walk, x, y, r)
+        if spec.get("walk_stairs"):
+            for link in data.FIXED_LINKS:
+                req = link[2] if len(link) > 2 else None
+                back = link[3] if len(link) > 3 else req
+                if req is not False:
+                    add(walk, link[0], link[1], req)
+                if back is not False:
+                    add(walk, link[1], link[0], back)
+        for un, ar in data.SWITCHES:
+            for s in (0, 1):
+                walk[un, ar, s] = walk.get((un, ar, s), ()) + ((un, ar, 1 - s),)
+        rev_walk = {}
+        for x, lst in walk.items():
+            for y in lst:
+                rev_walk[y] = rev_walk.get(y, ()) + (x,)
+        static[key] = route, walk, rev_walk
+    route, walk, rev_walk = (dict(t) for t in static[key])
     for a, b, typ in lay.connections:
         ua, sa = lay.slot(a)
         ub, sb = lay.slot(b)
         req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
-        pairs = [((ua, sa[5]), (ub, sb[5]))]
-        if typ not in ("oneway", "drop", "loop"):
-            pairs.append(((ub, sb[5]), (ua, sa[5])))
-        for x, y in pairs:
-            add(route, x, y, req)
-            add(walk, x, y, req)
-    if spec.get("walk_stairs"):
-        for link in data.FIXED_LINKS:
-            req = link[2] if len(link) > 2 else None
-            back = link[3] if len(link) > 3 else req
-            if req is not False:
-                add(walk, link[0], link[1], req)
-            if back is not False:
-                add(walk, link[1], link[0], back)
-    for un, ar in data.SWITCHES:
-        for s in (0, 1):
-            walk.setdefault((un, ar, s), []).append((un, ar, 1 - s))
+        edges = expand((ua, sa[5]), (ub, sb[5]), req)
+        if edges and typ not in ("oneway", "drop", "loop"):
+            edges = edges + [(y, x) for x, y in edges]
+        for x, y in edges:
+            route[x] = route.get(x, ()) + (y,)
+            walk[x] = walk.get(x, ()) + (y,)
+            rev_walk[y] = rev_walk.get(y, ()) + (x,)
+
+    if spec.get("max_doors"):   # höchstens so viele Übergänge, Umwege zu einem Kristallschalter zählen mit
+        dist = {st + (s,): 0 for st in spec["start"] for s in (0, 1)}
+        level = list(dist)
+        for step in range(spec["max_doors"] + 1):
+            later = []
+            while level:
+                n = level.pop()
+                for m in walk.get(n, ()):
+                    if m[0] == n[0]:
+                        if m not in dist:
+                            dist[m] = step
+                            level.append(m)
+                    else:
+                        later.append(m)
+            if step == spec["max_doors"]:
+                break
+            for m in later:
+                if m not in dist:
+                    dist[m] = step + 1
+                    level.append(m)
+        return {name for name, (un, ar) in spec["targets"].items() if (un, ar, 0) in dist or (un, ar, 1) in dist}
 
     def bfs(adj, start):
         seen = set(start)
@@ -646,50 +792,16 @@ def _route_reach(data, lay, spec, items):
                     seen.add(m)
                     todo.append(m)
         return seen
-    # Erreichbarkeit im Fußweg-Graphen einmal vorab (starke Zusammenhangskomponenten + Bitmengen), statt je Knoten zu suchen
-    nodes = set(walk) | {m for v in walk.values() for m in v} | set(route) | {m for v in route.values() for m in v}
-    nodes |= {st + (s,) for st in spec["start"] for s in (0, 1)}
-    index, low, comp, stack, onst, cnt = {}, {}, {}, [], set(), [0]
-    ncomp = [0]
-    for root in nodes:
-        if root in index:
-            continue
-        work = [(root, iter(walk.get(root, ())))]
-        index[root] = low[root] = cnt[0]; cnt[0] += 1; stack.append(root); onst.add(root)
-        while work:
-            v, it = work[-1]
-            for w in it:
-                if w not in index:
-                    index[w] = low[w] = cnt[0]; cnt[0] += 1; stack.append(w); onst.add(w)
-                    work.append((w, iter(walk.get(w, ()))))
-                    break
-                elif w in onst:
-                    low[v] = min(low[v], index[w])
-            else:
-                work.pop()
-                if work:
-                    low[work[-1][0]] = min(low[work[-1][0]], low[v])
-                if low[v] == index[v]:
-                    while True:
-                        w = stack.pop(); onst.discard(w); comp[w] = ncomp[0]
-                        if w == v:
-                            break
-                    ncomp[0] += 1
-    # Tarjan nummeriert Komponenten in umgekehrter topologischer Reihenfolge: Nachfolger zuerst
-    members = {}
-    for v, c in comp.items():
-        members.setdefault(c, []).append(v)
-    creach = {}
-    for c in range(ncomp[0]):
-        bits = 1 << c
-        for v in members[c]:
-            for w in walk.get(v, ()):
-                if comp[w] != c:
-                    bits |= creach[comp[w]]
-        creach[c] = bits
+    # Umschalten: von n zu Fuß zu einem Kristallschalter und zurück an dieselbe Stelle in der anderen Stellung. Jeder solche
+    # Weg führt über einen Schalter; Schalter, die gegenseitig erreichbar sind, haben dieselben Mengen (nur einmal rechnen).
+    via = []   # (von hier aus erreicht man den Schalter, von ihm aus erreicht man das)
+    for un, ar in data.SWITCHES:
+        sw = (un, ar, 0)
+        if not any(sw in to and sw in fro for to, fro in via):
+            via.append((bfs(rev_walk, [sw]), bfs(walk, [sw])))
 
     def toggle_ok(n, other):
-        return other in comp and (creach[comp[n]] >> comp[other]) & 1
+        return any(n in to and other in fro for to, fro in via)
 
     seen = set()
     graph = {}
@@ -715,7 +827,9 @@ def _route_reach(data, lay, spec, items):
             for m in nxt:
                 rev.setdefault(m, []).append(n)
         at = {name: [t for t in ((un, ar, 0), (un, ar, 1)) if t in seen] for name, (un, ar) in spec["targets"].items()}
-        for name in list(found):
+        # Feste Reihenfolge (sortiert): Das Entfernen hängt von der Reihenfolge ab, und die einer Menge von Texten ändert
+        # sich bei Python von Prozess zu Prozess (Hash-Zufall). Sonst gibt derselbe Seed nicht immer dasselbe Spiel.
+        for name in sorted(found):
             back = bfs(rev, at[name])
             if any(not set(at[o]) <= back for o in found if o != name):
                 found.discard(name)
@@ -769,21 +883,33 @@ def _make_fits(data):
     return fits
 
 
-def _problems(data, lay):
-    """Anzahl der Verstöße gegen die Prüfregeln (0 = gültig, ohne Merker-Checks)."""
+def _partners(data):
+    """Ausgang -> Menge der Ausgänge, mit denen er verbunden werden darf (einmal je Dungeon-Daten)"""
+    cache = data.__dict__.get("_partners_cache")
+    if cache is None:
+        fits = _make_fits(data)
+        sids = [s[0] for u in data.UNITS.values() for s in u["slots"]]
+        cache = data._partners_cache = {a: frozenset(b for b in sids if fits(a, b)) for a in sids}
+    return cache
+
+
+def _problems(data, lay, limit=None):
+    """Anzahl der Verstöße gegen die Prüfregeln (0 = gültig, ohne Merker-Checks).
+    limit: Sind es sicher mehr, wird nicht zu Ende gezählt (die Zahl ist dann nur größer als limit)."""
+    index = _index(data)
     full = _reachable(data, lay, True)
+    missing = ~full.bits
+    bad = len([1 for m in index.door_areas if m & missing == m]) + 2 * len([1 for m in index.needed if m & missing == m])
+    if limit is not None and bad > limit:
+        return bad
     back = _reachable(data, lay, True, reverse=True, flags=_flags_in(data, full))
-    bad = _unseen(data, full)
-    for uname, u in data.UNITS.items():
-        needed = {c[0] for c in u["checks"]} | set(getattr(data, "REQUIRED_AREAS", {}).get(uname, []))
-        for area in u["areas"]:
-            nodes = _nodes(data, uname, area)
-            bad += sum(1 for n in nodes if n in full and n not in back)
-            if area in needed and not any(n in full for n in nodes):
-                bad += 2
+    stuck = full.bits & ~back.bits
+    if stuck:
+        bad += sum(bin(m & stuck).count("1") for m in index.areas)
+        if limit is not None and bad > limit:
+            return bad
     open_ = _reachable(data, lay, False)
-    spots = sum(1 for uname, u in data.UNITS.items() for c in u["checks"]
-                if any(n in open_ for n in _nodes(data, uname, c[0])) and c[1] in KEY_SPOTS)
+    spots = sum(1 for m in index.spots if m & open_.bits)
     if not _early_ok(data, lay):
         bad += 2
     bad += max(0, lay.lock_count() - spots)
@@ -812,7 +938,7 @@ def _plain_types(lay, links):
 
 def _repair(data, links, rnd, iters=4000):
     """Verbesserung durch Tauschen von Partnern, bis das Layout (ohne Türtypen) die Prüfregeln erfüllt."""
-    fits = _make_fits(data)
+    partners = _partners(data)
     lay = DoorLayout(data)
     links = list(links)
     lay.connections = _plain_types(lay, links)
@@ -823,13 +949,13 @@ def _repair(data, links, rnd, iters=4000):
             break
         i, j = rnd.sample(range(keep, len(links)), 2)
         (a, b), (c, d) = links[i], links[j]
-        opts = [p for p in (((a, d), (c, b)), ((a, c), (b, d))) if fits(*p[0]) and fits(*p[1])]
+        opts = [p for p in (((a, d), (c, b)), ((a, c), (b, d))) if p[0][1] in partners[p[0][0]] and p[1][1] in partners[p[1][0]]]
         if not opts:
             continue
         new = list(links)
         new[i], new[j] = rnd.choice(opts)
         lay.connections = _plain_types(lay, new)
-        n = _problems(data, lay)
+        n = _problems(data, lay, cur)
         if n <= cur:
             links, cur = new, n
     return links if cur == 0 else None

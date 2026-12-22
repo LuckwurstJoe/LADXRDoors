@@ -61,6 +61,9 @@ class SpoilerLog:
         self.door_layouts = world_setup.door_layouts
 
         self.logic = logic.main.Logic(self.settings, world_setup=world_setup)
+        # Door Shuffle "Full": Gebiet der Checks nach dem Dungeon, in dem der Raum jetzt liegt (wie bei den Hinweisen)
+        import doorshuffle.full
+        doorshuffle.full.fix_metadata(self.door_layouts, self.logic.iteminfo_list)
 
         self._loadItems(self.settings, rom)
 

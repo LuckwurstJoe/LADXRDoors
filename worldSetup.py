@@ -48,6 +48,7 @@ class WorldSetup:
         self.map = None  # Randomly generated map data
         self.dungeon_chain = None
         self.door_layouts = {}  # Door shuffle: Dungeon-Nummer -> DoorLayout
+        self.sidescroll = None  # Sidescroller Shuffle: doorshuffle.sidescroll.SidescrollPlan
         self.inside_to_outside = True
         self.keep_two_way = True
         self.one_on_one = True
@@ -274,15 +275,31 @@ class WorldSetup:
 
         if settings.doorshuffle != "none":
             import doorshuffle.layout
+            sources = sideview = None
+            if settings.doorshuffle == "full":
+                # Sidescroller Shuffle: 2D-Sektionen unter den Treppen neu verteilen (vor den Layouts, sie hängen daran)
+                import doorshuffle.sidescroll
+                import doorshuffle.full
+                self.sidescroll = doorshuffle.sidescroll.shuffle(rnd, "mixed")   # bei Full immer, ohne eigene Option
+                sources = self.sidescroll.sources()
+                sideview = self.sidescroll.sideview(doorshuffle.full.SIDEVIEW)
             if settings.doorshuffle == "full":
                 # Die Räume aller Dungeons werden auf alle Dungeons verteilt
                 import doorshuffle.full
-                self.door_layouts.update(doorshuffle.full.generate(rnd))
+                mixed = self.sidescroll
+                self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed))
+                if mixed is not None:
+                    mixed.pairs = doorshuffle.full.full_plan(self.door_layouts).sidescroll_pairs
                 # Die Minibossräume sind untereinander getauscht, der Miniboss selbst gehört aber zum Dungeon
                 self.miniboss_mapping = doorshuffle.full.miniboss_mapping(self.door_layouts, self.miniboss_mapping)
             for dungeon in doorshuffle.layout.SUPPORTED:
                 if dungeon not in self.door_layouts:
-                    self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon)
+                    if sources is not None:
+                        self.door_layouts[dungeon] = doorshuffle.layout.generate_data(rnd, sources[dungeon], dungeon)
+                    else:
+                        self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon)
+            for lay in self.door_layouts.values():
+                lay.sidescroll = self.sidescroll   # für das Spoiler-Log
 
         self.inside_to_outside = settings.entranceshuffle not in {"wild", "insane", "madness"}
         self.keep_two_way = settings.entranceshuffle not in {"chaos", "insane", "madness"}

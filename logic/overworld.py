@@ -151,7 +151,9 @@ class World:
 
         graveyard_cave_left = Location("Graveyard Cave West")
         graveyard_cave_right = Location("Graveyard Cave East").connect(graveyard_cave_left, OR(FEATHER, ROOSTER))
-        graveyard_heartpiece = Location().add(HeartPiece(0x2DF)).connect(graveyard_cave_right, OR(AND(BOMB, OR(HOOKSHOT, PEGASUS_BOOTS), FEATHER), ROOSTER))  # grave cave
+        graveyard_heartpiece = Location().add(HeartPiece(0x2DF)) # Can collect the heart piece
+        graveyard_heartpiece_spot = Location().connect(graveyard_heartpiece, back=False) # Can reach the heart piece location
+        graveyard_cave_right.connect(graveyard_heartpiece_spot, OR(AND(BOMB, OR(HOOKSHOT, PEGASUS_BOOTS), FEATHER), ROOSTER))  # grave cave
         outside_graveyard_left = Location("Inside Ghost Grave Rock Circle")
         ghost_grave.connect(outside_graveyard_left, POWER_BRACELET)
         self._addEntrance("graveyard_cave_left", outside_graveyard_left, graveyard_cave_left, None)
@@ -524,8 +526,8 @@ class World:
             swamp.connect(outside_d2, AND(r.wall_clip, POWER_BRACELET), back=False) # clip the top wall to walk between the goponga flower and the wall
             outside_d2.connect(swamp, r.wall_clip, back=False) # Clip out at d2 entrance door
             swamp.connect(writes_hut_outside, r.hookshot_over_pit, back=False) # hookshot the sign in front of writes hut
-            graveyard_heartpiece.connect(graveyard_cave_right, FEATHER) # jump to the bottom right tile around the blocks
-            graveyard_heartpiece.connect(graveyard_cave_right, AND(r.wall_clip, OR(HOOKSHOT, BOOMERANG))) # push bottom block, wall clip and hookshot/boomerang corner to grab item
+            graveyard_heartpiece_spot.connect(graveyard_cave_right, FEATHER) # jump to the bottom right tile around the blocks
+            graveyard_heartpiece_spot.connect(graveyard_cave_right, AND(r.wall_clip, OR(HOOKSHOT, BOOMERANG))) # push bottom block, wall clip and hookshot/boomerang corner to grab item
             
             self._addEntranceRequirement("mamu", AND(r.wall_clip, FEATHER, POWER_BRACELET)) # can clear the gaps at the start with just feather, can reach bottom left sign with a well timed jump while wall clipped
             left_bay_area.connect(outside_bay_madbatter_entrance, AND(OR(FEATHER, ROOSTER), OR(MAGIC_POWDER, BOMB))) # use bombs or powder to get rid of a bush on the other side by jumping across and placing the bomb/powder before you fall into the pit
@@ -559,7 +561,7 @@ class World:
             log_cave_heartpiece.connect(forest_cave, r.bomb_trigger) # bomb trigger
             log_cave_heartpiece.connect(forest_cave, AND(r.sideways_block_push, r.hookshot_clip)) # perform two sideways block pushes from right screen, hold left and hookshot has a ~50% chance of snagging the check
             graveyard_cave_left.connect(graveyard_heartpiece, r.bomb_trigger, back=False) # bomb trigger the heartpiece from the left side
-            graveyard_heartpiece.connect(graveyard_cave_right, r.sideways_block_push) # sideways block push from the right staircase.
+            graveyard_heartpiece_spot.connect(graveyard_cave_right, r.sideways_block_push) # sideways block push from the right staircase.
             
             prairie_island_seashell.connect(ukuku_prairie, AND(r.jesus_jump, r.bush)) # jesus jump from right side, screen transition on top of the water to reach the island
             self._addEntranceRequirement("castle_jump_cave", r.pit_buffer) # 1 pit buffer to clip bottom wall and jump across.

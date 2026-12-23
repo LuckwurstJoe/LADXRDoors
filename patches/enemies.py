@@ -91,7 +91,7 @@ def fixDungeonItem(item_chest_id, dungeon_nr):
     return item_chest_id
 
 
-def getCleanBossRoom(rom, dungeon_nr):
+def getCleanBossRoom(rom, dungeon_nr, keep_holes=False):
     re = RoomEditor(rom, BOSS_ROOMS[dungeon_nr])
     new_objects = []
     for obj in re.objects:
@@ -100,6 +100,9 @@ def getCleanBossRoom(rom, dungeon_nr):
         if obj.type_id == 0xBE:  # Remove staircases
             continue
         if obj.type_id == 0x06:  # Remove lava
+            continue
+        if keep_holes and obj.type_id in (0x1c, 0x1e, 0x1f):   # Löcher mischen: bleiben Löcher (Ziel: doorshuffle/dropdown.py)
+            new_objects.append(obj)
             continue
         if obj.type_id == 0x1c:  # Change D1 pits into normal pits
             obj.type_id = 0x01
@@ -156,7 +159,8 @@ def getCleanBossRoom(rom, dungeon_nr):
     return re
 
 
-def changeBosses(rom, mapping: List[int]):
+def changeBosses(rom, mapping: List[int], d1_holes=False):
+    """d1_holes: Die Löcher im Bossraum von D1 bleiben bei jedem Boss Löcher, durch die man in den Verbinder darunter fällt."""
     # Fix the color dungeon not properly warping to room 0 with the boss.
     for addr in range(0x04E0, 0x04E0 + 64):
         if rom.banks[0x14][addr] == 0x00 and addr not in {0x04E0 + 1 + 3 * 8, 0x04E0 + 2 + 6 * 8}:
@@ -195,7 +199,7 @@ def changeBosses(rom, mapping: List[int]):
                 rom.banks[0x14][BOSS_ROOMS[dungeon_nr] - 0x100] = 0x2A
 
                 # Add the staircase to the boss, and fix the warp back.
-                re = getCleanBossRoom(rom, dungeon_nr)
+                re = getCleanBossRoom(rom, dungeon_nr, d1_holes and dungeon_nr == 0)
                 re.objects += [Object(4, 4, 0xBE), ObjectWarp(2, 3, 0x1EF, 24, 16)]
                 re.store(rom)
                 re = RoomEditor(rom, 0x1EF)
@@ -218,7 +222,7 @@ def changeBosses(rom, mapping: List[int]):
             rom.patch(0x03, 0x1A04, ASM("ld hl, $DA2E"), ASM("ld hl, $%04x" % (getBossRoomStatusFlagLocation(dungeon_nr))))
 
             # Add the staircase to the boss, and fix the warp back.
-            re = getCleanBossRoom(rom, dungeon_nr)
+            re = getCleanBossRoom(rom, dungeon_nr, d1_holes and dungeon_nr == 0)
             re.objects += [
                 Object(3, 3, 0x2C),
                 ObjectHorizontal(4, 3, 0x22, 2),
@@ -239,7 +243,7 @@ def changeBosses(rom, mapping: List[int]):
             rom.banks[0x3E][0x3300 + 0x02E8] = fixDungeonItem(rom.banks[0x3E][0x3300 + BOSS_ROOMS[dungeon_nr]], dungeon_nr)
         else:
             rom.banks[0x14][BOSS_ROOMS[dungeon_nr] - 0x100] = 0x21
-            re = getCleanBossRoom(rom, dungeon_nr)
+            re = getCleanBossRoom(rom, dungeon_nr, d1_holes and dungeon_nr == 0)
             re.entities = [BOSS_ENTITIES[target]]
 
             if target == 4:
@@ -324,6 +328,24 @@ def _cueBallArrival(rom, room, map_nr):
 def changeMiniBosses(rom, mapping):
     global CUE_BALL_ROOM
     CUE_BALL_ROOM = 0x164
+    # Grim Creeper and Blaino mark their room as cleared with SetRoomStatus20, which does not know the color dungeon: the flag
+    # ended up in the wrong room and they returned. Use the generic routine (UpdateIndoorRoomStatus) for all indoor rooms.
+    rom.patch(0x18, 0x3FB9, "2100D8F0F65FFAA5DB57F0F7FE1A3005FE06380114197EF62077E0F8C9", ASM("""
+        ld   a, [$DBA5] ; wIsIndoor
+        and  a
+        ld   a, $20
+        jp   nz, $36C4  ; UpdateIndoorRoomStatus
+        ld   hl, $D800
+        ldh  a, [$FFF6] ; hMapRoom
+        ld   e, a
+        ld   d, $00
+        add  hl, de
+        ld   a, [hl]
+        or   $20
+        ld   [hl], a
+        ldh  [$FFF8], a ; hRoomStatus
+        ret
+    """), fill_nop=True)
     # Fix avalaunch not working when entering a room from the left or right
     rom.patch(0x03, 0x0BE0, ASM("""
         ld  [hl], $50

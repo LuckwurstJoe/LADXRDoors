@@ -26,6 +26,7 @@ from types import SimpleNamespace
 
 from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 from . import layout as L
+from . import dropdown
 
 SOURCES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}   # 0 = Farb-Dungeon
 HOSTS = (1, 2, 3, 4, 5, 6, 7, 8, 0)
@@ -75,7 +76,8 @@ TOGETHER = [
 # zwischen diesen Dungeons und liegen dort an der Stelle des Vorraums. Die Nightmare-Tür braucht den Nightmare Key des
 # Dungeons, in dem der Raum liegt. Je Dungeon: (Einheit des Vorraums, Bereich an der Tür, Ziel im Bossweg,
 # Bedingung zurück aus dem Bossraum, Rasterposition). D2/D3: Vorraum wird aus der Bossweg-Einheit gelöst (_split_bossweg).
-# Nicht dabei: D1 (10B gehört mit dem Loch zum Keller fest zum Bossweg), D7 (Bossweg auf 3F/4F fest).
+# D1 (10B) ist nur dabei, wenn Löcher und Treppen gemischt sind (PRE_D1): Sonst endet die Leiter aus dem Keller unter dem
+# Bossraum fest in 10B. Nicht dabei: D7 (Bossweg auf 3F/4F fest).
 PRE_BOSS = {
     2: ("12D", "predoor", ("bossweg", "boss"), "BOSS", (6, 4)),
     3: ("15B", "start", ("bossweg", "boss"), "BOSS", (6, 7)),
@@ -85,33 +87,43 @@ PRE_BOSS = {
     8: ("23B", "a1", ("bossweg", "boss"), None, (3, 2)),
     0: ("304", "a1", ("bossweg", "boss"), None, (1, 4)),
 }
+PRE_D1 = ("10B", "fourblade", ("bossweg", "boss"), "BOSS", (6, 4))
+_PRE = PRE_BOSS   # die Vorräume, die in diesem Seed wandern (nur während generate geändert)
 # Treppen-Enden (Sidescroller), deren Bereich nach dem Lösen in der Vorraum-Einheit liegt
-PRE_RENAME = {(2, "bossweg", "start"): "12D"}
+PRE_RENAME = {(2, "bossweg", "start"): "12D", (1, "bossweg", "fourblade"): "10B"}
+
+
+def pre_boss(connector):
+    """Wandernde Boss-Vorräume; connector: Leiter aus dem D1-Keller ist gelöst (dropdown.py, sidescroll.CONNECTOR)"""
+    return {**PRE_BOSS, 1: PRE_D1} if connector else PRE_BOSS
 
 
 def _pre_units():
     """Einheit (eindeutiger Name) -> Herkunfts-Dungeon für alle Boss-Vorräume"""
-    return {gname(d, p[0]): d for d, p in PRE_BOSS.items()}
+    return {gname(d, p[0]): d for d, p in _PRE.items()}
 
 
-def _split_bossweg(sources):
+def _split_bossweg(sources, pres=None):
     """Kopien der Dungeon-Daten für "Full": Vorraum von D2/D3 als eigene Einheit, feste Verbindung Vorraum -> Bossweg
     entfernt (setzt _merge für den Gast-Vorraum neu). Die Module selbst bleiben unverändert."""
     out = dict(sources)
-    for d, (pre, door, _, _, ppos) in PRE_BOSS.items():
+    for d, (pre, door, _, _, ppos) in (pres or PRE_BOSS).items():
         src = sources[d]
         data = SimpleNamespace(**{k: v for k, v in vars(src).items() if not k.startswith("_")})
         data.UNITS = dict(src.UNITS)
-        data.FIXED_LINKS = [fl for fl in src.FIXED_LINKS if not (fl[0][0] == pre and fl[1][0] == "bossweg")]
+        # Treppe im Vorraum (D2 12D), solange sie nicht einzeln wandert (Option "sidescrollers": Vanilla, Sections)
+        data.FIXED_LINKS = [tuple((PRE_RENAME.get((d,) + e, e[0]), e[1]) for e in fl[:2]) + tuple(fl[2:])
+                            for fl in src.FIXED_LINKS if not (fl[0][0] == pre and fl[1][0] == "bossweg")]
         req = dict(getattr(src, "REQUIRED_AREAS", {}))
-        if pre not in data.UNITS:   # D2/D3: Vorraum steckt in der Bossweg-Einheit
+        if pre not in data.UNITS:   # D1/D2/D3: Vorraum steckt in der Bossweg-Einheit
             bw = data.UNITS["bossweg"]
             room = int(pre, 16)
             cell = [c for c, r in bw["cells"].items() if r == room][0]
-            pre_areas = [a for a in bw["areas"] if a != "boss"]
+            stay = [a for a in bw["areas"] if a in ("boss", "basement")]   # basement: Keller unter dem D1-Bossraum
+            pre_areas = [a for a in bw["areas"] if a not in stay]
             data.UNITS["bossweg"] = dict(bw, cells={c: r for c, r in bw["cells"].items() if r != room},
-                                         slots=[s for s in bw["slots"] if s[1] != cell], areas=["boss"],
-                                         inner=[e for e in bw["inner"] if e[0] == "boss" and e[1] == "boss"],
+                                         slots=[s for s in bw["slots"] if s[1] != cell], areas=stay,
+                                         inner=[e for e in bw["inner"] if e[0] in stay and e[1] in stay],
                                          checks=[c for c in bw["checks"] if c[0] == "boss"])
             data.UNITS[pre] = dict(pos=ppos, cells={(0, 0): room},
                                    slots=[(s[0], (0, 0)) + tuple(s[2:]) for s in bw["slots"] if s[1] == cell],
@@ -253,7 +265,7 @@ class _Blocks:
         home = set()
         for n, un in units.items():
             data = SOURCES[un.src]
-            if "fixed" in un.u or un.orig == data.ENTRANCE[0] or un.rooms & HOME_ROOMS:
+            if "fixed" in un.u or un.orig == data.ENTRANCE[0] or un.rooms & HOME_ROOMS or un.rooms & getattr(data, "HOME_EXTRA", set()):
                 home.add(find(n))
         self.members = {}
         for n in units:
@@ -265,6 +277,7 @@ class _Blocks:
         if _MIXED is not None:
             for d, unit, area, sec, side in _MIXED.pool_ends():
                 n = gname(d, PRE_RENAME.get((d, unit, area), unit))
+                n = n if n in units else gname(d, unit)
                 self.ends.setdefault(find(n), []).append(((n, area), sec, side))
 
     def src(self, b):
@@ -388,7 +401,7 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS):
     # Boss-Vorräume: 1:1 zwischen den Dungeons aus PRE_BOSS getauscht (jeder liegt danach unter einem Bossraum)
     pre_units = _pre_units()
     pres = [b for b in movable if any(n in pre_units for n in blocks.members[b])]
-    assert len(pres) == len(PRE_BOSS), "Boss-Vorräume hängen an anderen Räumen"
+    assert len(pres) == len(_PRE), "Boss-Vorräume hängen an anderen Räumen"
     pre_hosts = [blocks.src(b) for b in pres]
     for _ in range(100):
         rnd.shuffle(pre_hosts)
@@ -503,7 +516,7 @@ def _place(blocks, assign, rnd, free=None):
             for n in blocks.members[b]:
                 un = units[n]
                 if n in pre_units:   # Boss-Vorraum: immer an der Stelle des Vorraums dieses Dungeons
-                    x, y = PRE_BOSS[d][4]
+                    x, y = _PRE[d][4]
                     unit_pos[n] = (d, (x, y))
                     used.add((x, y))
                 elif un.src == d:
@@ -554,10 +567,19 @@ def _pair(blocks, assign, rnd):
         by_host.setdefault(assign[b], []).extend(ends)
     pool = _MIXED.pool()
     rnd.shuffle(pool)
-    pairs, free, links = [], {}, {}
+    pairs, free, links, connector = [], {}, {}, None
     for d in sorted(by_host):
         ends = by_host[d]
         assert len(ends) % 2 == 0, f"D{d}: ungerade Anzahl Treppen"
+        basement = next((e for e in ends if e[2] == "K"), None)
+        if basement is not None:   # Verbinder unter dem D1-Bossraum: an irgendeine Treppe außer seiner eigenen (10B)
+            others = [e for e in ends if e[1] is not basement[1]]
+            if not others:
+                return None
+            exit_ = rnd.choice(others)
+            ends = [e for e in ends if e is not basement and e is not exit_]
+            connector = exit_[1:]
+            links.setdefault(d, []).append((basement[0], exit_[0], None, None))
         for _ in range(50):   # möglichst keine Sektion, deren beide Enden im selben Raum herauskommen
             rnd.shuffle(ends)
             if all(ends[i][0][0] != ends[i + 1][0][0] for i in range(0, len(ends), 2)):
@@ -569,7 +591,7 @@ def _pair(blocks, assign, rnd):
             free.setdefault(d, []).append({(0, 0): sec.left, (1, 0): sec.right})
             links.setdefault(d, []).append((area_a, area_b, sec.l_to_r, sec.r_to_l))
     assert not pool
-    return pairs, free, links
+    return pairs, free, links, connector
 
 
 def _merge(host, units, names, unit_pos, extra_links=()):
@@ -604,6 +626,7 @@ def _merge(host, units, names, unit_pos, extra_links=()):
     out.FIXED_LINKS, out.PORTALS = [], []
     out.REQUIRED_AREAS, out.EARLY_AREAS, out.SAME_FLOOR, out.SWITCHES = {}, [], [], []
     out.MOVE_ENTITIES, out.EXTRA_BLOCKS, out.NO_BOMB = {}, {}, set()
+    out.ARRIVAL_EXACT = set()
     slot_ids = {s[0] for n in names for s in units[n].u["slots"]}
     rooms = {r for n in names for r in units[n].rooms}
     for s in srcs:
@@ -617,6 +640,7 @@ def _merge(host, units, names, unit_pos, extra_links=()):
                     getattr(out, attr)[k] = v
         out.WATER_SLOTS += [x for x in getattr(d, "WATER_SLOTS", ()) if x in slot_ids]
         out.NO_BOMB |= {x for x in getattr(d, "NO_BOMB", ()) if x in slot_ids}
+        out.ARRIVAL_EXACT |= {x for x in getattr(d, "ARRIVAL_EXACT", ()) if x in slot_ids}
         out.EXTRA_EXITS += [x for x in getattr(d, "EXTRA_EXITS", ()) if x in slot_ids]
         for fl in d.FIXED_LINKS:
             if gname(s, fl[0][0]) in present:
@@ -638,12 +662,12 @@ def _merge(host, units, names, unit_pos, extra_links=()):
                 if room in rooms:
                     getattr(out, attr)[room] = v
     out.FIXED_LINKS += list(extra_links)   # "Gemischt": Treppen über Sektionen (_pair)
-    if host in PRE_BOSS:   # Nightmare-Tür: Vorraum (aus welchem Dungeon auch immer) -> Bossweg dieses Dungeons
+    if host in _PRE:   # Nightmare-Tür: Vorraum (aus welchem Dungeon auch immer) -> Bossweg dieses Dungeons
         pre_units = _pre_units()
         pre = [n for n in names if n in pre_units]
         assert len(pre) == 1, f"D{host}: {len(pre)} Boss-Vorräume"
-        door = PRE_BOSS[pre_units[pre[0]]][1]
-        _, _, (bu, ba), back, _ = PRE_BOSS[host]
+        door = _PRE[pre_units[pre[0]]][1]
+        _, _, (bu, ba), back, _ = _PRE[host]
         out.FIXED_LINKS.append(((pre[0], door), (gname(host, bu), ba), "NIGHTMARE", back))
     if hasattr(base, "ROUTES"):   # D7: Wege ohne Etagenwechsel (Kugel, Drei Gleiche); diese Räume bleiben dort
         out.ROUTES, out.DROPS = base.ROUTES, base.DROPS
@@ -708,29 +732,40 @@ def miniboss_mapping(layouts, mapping):
     return {key: mapping[host[ROOMS[key]] - 1] if isinstance(key, int) else name for key, name in mapping.items()}
 
 
-def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None):
+def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdowns=False):
     """Erzeugt Layouts für alle Dungeons. Rückgabe: {Dungeon: DoorLayout}; jedes Layout trägt .full (FullPlan).
     sources/sideview: geänderte Dungeon-Daten und Seitenansicht-Zuordnung (Sidescroller Shuffle, doorshuffle/sidescroll.py);
-    gelten nur während dieses Aufrufs."""
-    global SOURCES, SIDEVIEW, _MIXED
-    saved = SOURCES, SIDEVIEW, _MIXED
-    SOURCES = _split_bossweg(sources or SOURCES)   # Boss-Vorräume als eigene, wandernde Einheiten
+    gelten nur während dieses Aufrufs. dropdowns: Löcher mischen (doorshuffle/dropdown.py)."""
+    global SOURCES, SIDEVIEW, _MIXED, _PRE
+    saved = SOURCES, SIDEVIEW, _MIXED, _PRE
+    connector = dropdowns and mixed is not None
+    _PRE = pre_boss(connector)
+    SOURCES = _split_bossweg(sources or SOURCES, _PRE)   # Boss-Vorräume als eigene, wandernde Einheiten
+    if dropdowns:
+        SOURCES = dropdown.split_sources(SOURCES, mixed is not None)
+    if mixed is not None:
+        mixed.with_connector = dropdowns
     SIDEVIEW = sideview or SIDEVIEW
+    if connector:   # 11A/11B hängt nur noch am Bossraum
+        SIDEVIEW = {**SIDEVIEW, 1: [(cells, (0x106,) if 0x106 in rooms else rooms) for cells, rooms in SIDEVIEW[1]]}
     _MIXED = mixed
     try:
-        return _generate(rnd, attempts)
+        return _generate(rnd, attempts, dropdowns)
     finally:
-        SOURCES, SIDEVIEW, _MIXED = saved
+        SOURCES, SIDEVIEW, _MIXED, _PRE = saved
 
 
-def _generate(rnd, attempts):
+def _generate(rnd, attempts, dropdowns=False):
     units = _load(HOSTS)
     blocks = _Blocks(units)
     for attempt in range(attempts):
         assign = _distribute(blocks, rnd)
         if assign is None:
             continue
-        pairs, free, links = _pair(blocks, assign, rnd) if _MIXED is not None else ([], {}, {})
+        paired = _pair(blocks, assign, rnd) if _MIXED is not None else ([], {}, {}, None)
+        if paired is None:
+            continue
+        pairs, free, links, connector = paired
         placed = None
         for _ in range(20):
             placed = _place(blocks, assign, rnd, free)
@@ -741,11 +776,20 @@ def _generate(rnd, attempts):
         unit_pos, sv_pos = placed
         plan = FullPlan(unit_pos, sv_pos, units)
         plan.sidescroll_pairs = pairs
+        plan.sidescroll_connector = connector
         plan.assign_slots()
         layouts = {}
         try:
             for d in ORDER:
-                data = _merge(d, units, [n for n in units if unit_pos[n][0] == d], unit_pos, links.get(d, ()))
+                names = [n for n in units if unit_pos[n][0] == d]
+                holes = dropdown.assign(rnd, d, names, units, gname) if dropdowns else []
+                data = _merge(d, units, names, unit_pos, tuple(links.get(d, ())) + tuple(dropdown.links(holes)))
+                data.HOLES = holes
+                data.SQ_AREAS = sorted({h.target[:2] for h in holes})
+                if d == 1 and dropdowns:
+                    data.BOSS_HOLES = True   # die Löcher im Bossraum führen bei jedem Boss in den Verbinder
+                    if connector is not None:
+                        data.SQ_AREAS.append(("D1_bossweg", "basement"))
                 lay = L.generate_data(rnd, data, d, attempts=60)
                 lay.full = plan
                 layouts[d] = lay

@@ -601,6 +601,27 @@ def _patch_color_palettes(rom):
 def _patch_color_status(rom):
     """D0 30A (Farbschalter): Das gelöste Rätsel wird fest im Raum-Status des Farb-Dungeons vermerkt"""
     rom.patch(0x02, 0x208A, "21E0DDF0F65F160019", ASM("call $5B9F"), fill_nop=True)
+    # Master Stalfos: Nach dem Sieg vermerkt das Spiel den Raum als erledigt. Für den Farb-Dungeon prüft das Original dabei
+    # hMapRoom statt hMapId auf $FF und schreibt in den falschen Raum: Er käme immer wieder, und die nächsten Kämpfe blieben aus.
+    rom.patch(0x07, 0x2E7F, "2100D9F0F6FEFF200521E0DD180D5F50F0F7FE1A3005FE0638011419", ASM("""
+        ld   hl, $D900
+        ldh  a, [$FFF6]     ; hMapRoom
+        ld   e, a
+        ld   d, b
+        ldh  a, [$FFF7]     ; hMapId
+        cp   $FF
+        jr   nz, notColor
+        ld   hl, $DDE0
+        jr   done
+    notColor:
+        cp   $1A
+        jr   nc, done
+        cp   $06
+        jr   c, done
+        inc  d
+    done:
+        add  hl, de
+    """))
 
 
 def _fix_lava_color(rom):

@@ -178,7 +178,10 @@ def _table_entries(lay):
         center += getattr(data, "ARRIVAL_SHIFT", {}).get(dst, 0)
         # Nicht direkt an den Bildschirmrand setzen, sonst berührt Link sofort den nächsten Übergang
         # (z.B. Balkon in Reihe 7 in D3): Y höchstens zwischen Reihe 6 und 7, X entsprechend.
-        if s_dst[2] in "LR":
+        # ARRIVAL_EXACT: genau auf die Randkachel (der Übergang beginnt erst 4 Pixel weiter außen, 02:6CA2)
+        if dst in getattr(data, "ARRIVAL_EXACT", ()):
+            pass
+        elif s_dst[2] in "LR":
             center = max(0x18, min(0x78, center))
         else:
             center = max(0x10, min(0x90, center))
@@ -191,7 +194,7 @@ def _table_entries(lay):
 
 TABLE_BANK = 0x37
 TABLE_START = 0x2000   # $6000
-TABLE_SIZE = 0x2000    # bis $7FFF
+TABLE_SIZE = 0x1C00    # bis $7BFF, danach die Loch-Tabelle (doorshuffle/dropdown.py)
 
 
 MINIBOSS_PORTAL_ROOM = {1: 0x111, 2: 0x128, 3: 0x145, 4: 0x164, 5: 0x193, 6: 0x1C5, 7: 0x228, 8: 0x23F}
@@ -215,11 +218,25 @@ def apply(rom, layouts):
     import patches.dungeonGfx
     patches.dungeonGfx.installReadHelper(rom)
 
+    import doorshuffle.dropdown
+    doorshuffle.dropdown.apply(rom, layouts)
+
+    # Vermerk "Tür offen" im Raum-Status: ein Bit je Raumseite, gelesen nur von Schlüsseltüren, Bombenwänden und der Nightmare-Tür.
+    # Das Original setzt es auch bei gewöhnlichen offenen Türen (schon beim Laden) und bei Gittertüren (samt Nachbarraum). Liegt mit
+    # gemischten Türen ein Schloss an derselben Raumseite (z.B. D3 140, 144, 148), stand es dadurch von allein offen, während die
+    # Gegenseite noch zu war: Der Schlüssel wurde erst drüben verbraucht, ohne Schlüssel prallte Link dort ab.
+    for addr, bit in ((0x36B2, 0x04), (0x36EA, 0x08), (0x36FE, 0x02), (0x3712, 0x01)):   # LoadObject_OpenDoor*: nur noch zeichnen
+        rom.patch(0x00, addr, ASM("ld a, $%02x\ncall $36C4" % bit), "", fill_nop=True)
+    rom.patch(0x02, 0x1A64, "04080201", "00000000")       # DoorToOpenStatusFlagTable: Gittertüren
+    rom.patch(0x02, 0x1A76, "0804010208", "0000000000")   # dasselbe für den Nachbarraum: Gittertüren und Nightmare-Tür
+
     # 3) Hooks
     # Raumwechsel: RoomTransitionPrepareHandler, "xor a / ld [wEggMazeProgress], a"
     rom.patch(0x02, 0x3A48, ASM("xor a\nld [$C5AA], a"), ASM("ld a, $19\nrst 8"), fill_nop=True)
     # Beginn eines Raumwechsels: Wechsel in einen anderen Dungeon per Warp (Flag Bit 1), sonst normal scrollen
     rom.patch(0x02, 0x2DE8, ASM("ld a, $01\nld [$C124], a"), ASM("ld a, $1C\nrst 8"), fill_nop=True)
+    # Kacheln laden: nach einem Raum mit Schalterblöcken den Raum-Kachelsatz neu laden (bank3e.asm/dungeongfx.asm)
+    rom.patch(0x02, 0x3B41, "FAFAD6FE0220043E02E0BB", ASM("ld a, $23\nrst 8"), fill_nop=True)
     # Schlüsseltür geöffnet: Nachbarraum für das "Tür offen"-Bit
     rom.patch(0x02, 0x1B83, ASM("ld hl, $5A69\nadd hl, de\nld a, [$DBAE]\nadd [hl]\nld e, a"), ASM("ld a, $1A\nrst 8"), fill_nop=True)
     # Bombenwand gesprengt: Nachbarraum für das "Tür offen"-Bit

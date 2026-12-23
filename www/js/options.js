@@ -297,32 +297,6 @@ var options =
   "default": false
  },
  {
-  "key": "doorshuffle",
-  "category": "Entrances",
-  "short_key": "J",
-  "label": "Door shuffle",
-  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Full] The rooms of all dungeons are spread across all dungeons. Entrances, boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs. The 2D sidescrolling sections below staircases are shuffled too: any staircase can lead through any section (from any dungeon) to any other staircase of the same dungeon. Sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 stay.",
-  "aesthetic": false,
-  "default": "none",
-  "options": [
-   {
-    "key": "none",
-    "short": "",
-    "label": "None"
-   },
-   {
-    "key": "basic",
-    "short": "b",
-    "label": "Basic"
-   },
-   {
-    "key": "full",
-    "short": "f",
-    "label": "Full"
-   }
-  ]
- },
- {
   "key": "entranceshuffle",
   "category": "Entrances",
   "short_key": "E",
@@ -428,6 +402,87 @@ var options =
    "chaos",
    "insane",
    "madness"
+  ]
+ },
+ {
+  "key": "doorshuffle",
+  "category": "Doors",
+  "short_key": "J",
+  "label": "Door shuffle",
+  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Full] The rooms of all dungeons are spread across all dungeons. Entrances, boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs.",
+  "aesthetic": false,
+  "default": "none",
+  "options": [
+   {
+    "key": "none",
+    "short": "",
+    "label": "None"
+   },
+   {
+    "key": "basic",
+    "short": "b",
+    "label": "Basic"
+   },
+   {
+    "key": "full",
+    "short": "f",
+    "label": "Full"
+   }
+  ]
+ },
+ {
+  "key": "sidescrollers",
+  "category": "Doors",
+  "short_key": "z",
+  "label": "Sidescrollers",
+  "description": "The staircases and the 2D sidescrolling sections below them. Only for door shuffle full.\n[Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section (from any dungeon) to any other staircase of the same dungeon.\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
+  "aesthetic": false,
+  "default": "vanilla",
+  "options": [
+   {
+    "key": "vanilla",
+    "short": "v",
+    "label": "Vanilla"
+   },
+   {
+    "key": "dungeon",
+    "short": "s",
+    "label": "Sections only"
+   },
+   {
+    "key": "mixed",
+    "short": "m",
+    "label": "Mixed"
+   }
+  ],
+  "visible_if": [
+   "doorshuffle",
+   "full"
+  ]
+ },
+ {
+  "key": "dropdowns",
+  "category": "Doors",
+  "short_key": "U",
+  "label": "Dropdowns",
+  "description": "Where the holes in the floor lead to. Only for door shuffle full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] Every single hole on dungeon 7 floor 2 leads to a random spot in a random room of the same dungeon (even if the room was moved to another dungeon). It is one way: there might be no way back, use Save & Quit in that case. The holes in the dungeon 1 boss room lead to the 2D section below it, no matter which boss is there; with mixed sidescrollers the ladder of that section leads to any other staircase instead of the room before the boss, and that room is swapped with the rooms before the bosses of the other dungeons (not dungeon 7). The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
+  "aesthetic": false,
+  "default": "vanilla",
+  "options": [
+   {
+    "key": "vanilla",
+    "short": "",
+    "label": "Vanilla"
+   },
+   {
+    "key": "mixed",
+    "short": "m",
+    "label": "Mixed"
+   }
+  ],
+  "visible_if": [
+   "doorshuffle",
+   "full"
   ]
  },
  {

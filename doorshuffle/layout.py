@@ -475,7 +475,10 @@ class _Index:
         def bits(un, ar):
             return sum(1 << self.number[n] for n in _nodes(data, un, ar))
         self.start = 1 << self.number[_start(data)]
-        self.goal = bits(*data.ENTRANCE)
+        # SQ_AREAS: Landespots der gemischten Löcher (dropdown.py). Von dort zählt Save & Quit als Weg zurück zum Eingang.
+        self.goal = 0
+        for area in [data.ENTRANCE] + list(getattr(data, "SQ_AREAS", ())):
+            self.goal |= bits(*area)
         self.slots = {s[0]: [self.number[n] for n in _nodes(data, un, s[5])] for un, u in data.UNITS.items() for s in u["slots"]}
         self.flags = {}   # Merker -> Knoten, an denen man ihn bekommt
         for un, u in data.UNITS.items():

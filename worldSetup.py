@@ -280,16 +280,18 @@ class WorldSetup:
                 # Sidescroller Shuffle: 2D-Sektionen unter den Treppen neu verteilen (vor den Layouts, sie hängen daran)
                 import doorshuffle.sidescroll
                 import doorshuffle.full
-                self.sidescroll = doorshuffle.sidescroll.shuffle(rnd, "mixed")   # bei Full immer, ohne eigene Option
+                self.sidescroll = doorshuffle.sidescroll.shuffle(rnd, settings.sidescrollers)
                 sources = self.sidescroll.sources()
                 sideview = self.sidescroll.sideview(doorshuffle.full.SIDEVIEW)
             if settings.doorshuffle == "full":
                 # Die Räume aller Dungeons werden auf alle Dungeons verteilt
                 import doorshuffle.full
-                mixed = self.sidescroll
-                self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed))
+                mixed = self.sidescroll if self.sidescroll.mode == "mixed" else None
+                self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed,
+                                                                          dropdowns=settings.dropdowns == "mixed"))
                 if mixed is not None:
                     mixed.pairs = doorshuffle.full.full_plan(self.door_layouts).sidescroll_pairs
+                    mixed.connector = doorshuffle.full.full_plan(self.door_layouts).sidescroll_connector
                 # Die Minibossräume sind untereinander getauscht, der Miniboss selbst gehört aber zum Dungeon
                 self.miniboss_mapping = doorshuffle.full.miniboss_mapping(self.door_layouts, self.miniboss_mapping)
             for dungeon in doorshuffle.layout.SUPPORTED:

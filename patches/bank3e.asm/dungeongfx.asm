@@ -42,6 +42,9 @@ DungeonDoorTiles:
         ld   a, [$DB95]      ; wGameplayType
         cp   $0B
         jr   nz, .forget
+        ld   a, [$DB96]      ; wGameplaySubtype: 0-3 = Raum wird nach einem Warp neu geladen. Das Laden des Kachelsatzes
+        cp   $04             ; (Schritt 3) überschreibt die Tür-Kacheln noch, deshalb erst danach
+        jr   c, .forget
         ld   a, [$C124]      ; wRoomTransitionState: Bildlauf läuft
         and  a
         ret  nz
@@ -130,7 +133,13 @@ DungeonSwitchBlockFix:
         ld   a, $01          ; Bildlauf in einen Nachbarraum läuft
         ld   [$DD8D], a
         ret
+
 .settled:
+        ld   a, [$D6FA]      ; wRoomSwitchableObject
+        cp   $02
+        jr   nz, .noBlocks
+        ld   [$DD91], a      ; Kacheln der Schalterblöcke liegen im VRAM (siehe DungeonSwitchBlockTiles)
+.noBlocks:
         ld   a, [$DD8D]      ; nur nach einem Bildlauf (Warps/Treppen/Betreten laden alles selbst neu)
         and  a
         ret  z
@@ -151,6 +160,32 @@ DungeonSwitchBlockFix:
 .reset:
         xor  a
         ld   [$DD8D], a
+        ret
+
+; Raumwechsel, Kacheln laden (rst 8, Index $23), ersetzt in RoomTransitionLoadTiles 02:7B41 bis 02:7B4B.
+; Die Schalterblöcke überschreiben die Raum-Kacheln $04-$0B. Dieselben Plätze brauchen andere Objekte (Zugbrücke in D5 186/188/199,
+; Treppe nach unten, Teile im Farb-Dungeon). Hat der nächste Raum denselben Raum-Kachelsatz, lädt das Original ihn nicht neu, und
+; dort bleiben die Schalterblöcke stehen (z.B. 21E -> 188). Im Original liegen solche Räume nie nebeneinander, mit gemischten
+; Türen schon: dann den Kachelsatz neu laden lassen.
+DungeonSwitchBlockTiles:
+        ld   a, [$D6FA]      ; wRoomSwitchableObject (neuer Raum)
+        cp   $02
+        jr   nz, .none
+        ld   [$DD91], a
+        ldh  [$FFBB], a      ; hSwitchBlockNeedingUpdate = 2 wie im Original
+        ret
+.none:
+        ld   a, [$DD91]
+        cp   $02
+        ret  nz
+        xor  a
+        ld   [$DD91], a
+        ldh  a, [$FF90]      ; hNeedsUpdatingBGTiles: wird schon geladen?
+        and  a
+        ret  nz
+        ldh  [$FF92], a      ; hBGTilesLoadingStage
+        inc  a
+        ldh  [$FF90], a
         ret
 
 ; Sprite-Kachelsätze beim Raumwechsel (statt des Originals in SelectRoomTilesets, Bank 0):

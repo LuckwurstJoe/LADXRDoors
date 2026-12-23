@@ -53,6 +53,8 @@ def describe(nr, lay):
     plan = getattr(lay, "sidescroll", None)
     if plan is not None:
         lines += plan.lines(nr)
+    from doorshuffle import dropdown
+    lines += dropdown.lines(nr, lay, DUNGEON_NAME.get(nr, nr))
     return lines
 
 
@@ -66,11 +68,13 @@ def as_json(lay):
     return sorted(out, key=lambda c: (num[c[0]], num[c[1]]))
 
 
-def _center(data, s, typ_bomb=False):
+def _center(data, s, typ_bomb=False, exact=True):
     width = 1 if typ_bomb else getattr(data, "WIDTHS", {}).get(s[0], 2)
     start = s[4][0] * 16
     c = (start + 8 + width * 8) if s[2] in "LR" else start + width * 8
     c += getattr(data, "ARRIVAL_SHIFT", {}).get(s[0], 0)
+    if exact and s[0] in getattr(data, "ARRIVAL_EXACT", ()):
+        return c
     return max(0x18, min(0x78, c)) if s[2] in "LR" else max(0x10, min(0x90, c))
 
 
@@ -125,7 +129,7 @@ def _read_layout(rom, data, mine, pos):
             if room is None or dst_room is None:
                 continue
             src = [s for s in slots[(room, side)] if lo <= _center(data, s) < hi or lo <= s[4][0] * 16 + 8 < hi]
-            dst = [s for s in slots.get((dst_room, OPP[side]), []) if coord in (_center(data, s), _center(data, s, True))]
+            dst = [s for s in slots.get((dst_room, OPP[side]), []) if coord in (_center(data, s), _center(data, s, True), _center(data, s, exact=False))]   # exact=False: ältere ROMs
             if src and dst:
                 pairs[tuple(sorted((src[0][0], dst[0][0])))] = flags
         conns = []

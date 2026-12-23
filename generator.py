@@ -315,7 +315,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         if spot.item and spot.item.startswith("*"):
             spot.item = spot.item[1:]
         spot.patch(rom, spot.item)
-    patches.enemies.changeBosses(rom, world_setup.boss_mapping)
+    patches.enemies.changeBosses(rom, world_setup.boss_mapping, d1_holes=settings.doorshuffle == "full" and settings.dropdowns == "mixed")
     patches.enemies.changeMiniBosses(rom, world_setup.miniboss_mapping)
     if settings.enemies == "overworld":
         patches.enemies.randomizeEnemies(rom, seed)

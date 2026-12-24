@@ -230,6 +230,10 @@ def apply(rom, layouts):
     rom.patch(0x02, 0x1A64, "04080201", "00000000")       # DoorToOpenStatusFlagTable: Gittertüren
     rom.patch(0x02, 0x1A76, "0804010208", "0000000000")   # dasselbe für den Nachbarraum: Gittertüren und Nightmare-Tür
 
+    # D7, Eisenkugel: Nach dem Laden eines Spielstands (auch Save & Quit) liegt sie immer wieder an ihrem Platz in 216. So kann man
+    # sie nirgends für immer unerreichbar ablegen. Das Original setzt sie nur, wenn noch kein Raum für sie gespeichert ist.
+    rom.patch(0x01, 0x133E, "FA6FDBA7200F3E16", "FA6FDBA700003E16")
+
     # 3) Hooks
     # Raumwechsel: RoomTransitionPrepareHandler, "xor a / ld [wEggMazeProgress], a"
     rom.patch(0x02, 0x3A48, ASM("xor a\nld [$C5AA], a"), ASM("ld a, $19\nrst 8"), fill_nop=True)

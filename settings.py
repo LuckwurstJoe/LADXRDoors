@@ -195,23 +195,24 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
             Setting('shufflewater', 'Entrances', 'w', 'Shuffle water entrances', default=False,
                 description="Entrances that lead to water (Manbo and Damp Cave) will also be randomized when entrance shuffle is set. Use the warp-to-home from the Save & Quit menu if you get stuck (hold A+B+Start+Select until it works).",
                 visible_if=['entranceshuffle', "simple", "split", "mixed", "wild", "chaos", "insane", "madness"]),
-            Setting('doorshuffle', 'Doors', 'J', 'Door shuffle', options=[('none', '', 'None'), ('basic', 'b', 'Basic'), ('full', 'f', 'Full')], default='none',
+            Setting('doorshuffle', 'Doors', 'J', 'Door shuffle', options=[('none', '', 'None'), ('basic', 'b', 'Basic'), ('grouped', 'g', 'Grouped'), ('full', 'f', 'Full')], default='none',
                 description="""Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.
 [None] Vanilla dungeons.
 [Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).
-[Full] The rooms of all dungeons are spread across all dungeons. Entrances, boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
+[Grouped] Like full, but the dungeons are split into three random groups of three that only swap rooms with each other (including the color dungeon). Which dungeons belong together is up to you to find out.
+[Full] The rooms of all dungeons are spread across all dungeons, the entrance rooms are swapped with each other (not dungeon 7). Boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
             Setting('sidescrollers', 'Doors', 'z', 'Sidescrollers', options=[('vanilla', 'v', 'Vanilla'), ('dungeon', 's', 'Sections only'), ('mixed', 'm', 'Mixed')], default='vanilla',
-                description="""The staircases and the 2D sidescrolling sections below them. Only for door shuffle full.
+                description="""The staircases and the 2D sidescrolling sections below them. Only for door shuffle grouped and full.
 [Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.
 [Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.
 [Mixed] Any staircase can lead through any section (from any dungeon) to any other staircase of the same dungeon.
 Sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.""",
-                visible_if=['doorshuffle', "full"]),
+                visible_if=['doorshuffle', "grouped", "full"]),
             Setting('dropdowns', 'Doors', 'U', 'Dropdowns', options=[('vanilla', '', 'Vanilla'), ('mixed', 'm', 'Mixed')], default='vanilla',
-                description="""Where the holes in the floor lead to. Only for door shuffle full.
+                description="""Where the holes in the floor lead to. Only for door shuffle grouped and full.
 [Vanilla] All holes of a room lead to the room below them.
 [Mixed] Every single hole on dungeon 7 floor 2 leads to a random spot in a random room of the same dungeon (even if the room was moved to another dungeon). It is one way: there might be no way back, use Save & Quit in that case. The holes in the dungeon 1 boss room lead to the 2D section below it, no matter which boss is there; with mixed sidescrollers the ladder of that section leads to any other staircase instead of the room before the boss, and that room is swapped with the rooms before the bosses of the other dungeons (not dungeon 7). The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.""",
-                visible_if=['doorshuffle', "full"]),
+                visible_if=['doorshuffle', "grouped", "full"]),
             Setting('boss', 'Gameplay', 'B', 'Boss shuffle', options=[('default', '', 'Normal'), ('shuffle', 's', 'Shuffle'), ('random', 'r', 'Randomize')], default='default',
                 description='Randomizes the dungeon bosses that each dungeon has.'),
             Setting('miniboss', 'Gameplay', 'b', 'Miniboss shuffle', options=[('default', '', 'Normal'), ('shuffle', 's', 'Shuffle'), ('random', 'r', 'Randomize')], default='default',

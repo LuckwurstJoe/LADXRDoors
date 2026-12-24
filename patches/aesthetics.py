@@ -600,13 +600,45 @@ def reduceMessageLengths(rom, rnd):
     rom.texts[0xf0] = formatText("Want to go on a raft ride for a hundred {RUPEES}?", ask="Yes No Way")
 
 
-def removeDungeonTexts(rom):
+def colorDungeonName(rom):
+    """Show a name when entering the color dungeon, like the other dungeons do (used with dungeon shuffle)"""
+    # Entering a map: also start the name countdown for map $FF (a is already 0 here, so the xor a is not needed)
+    rom.patch(0x00, 0x1951, "AFEA7CD4F0F7FE0A3013", "EA7CD4F0F73CFE0B3013")
+    # OpenDungeonNameDialog: maps $00-$09 use text $056-$05F as before, map $FF ends up at $0C5 (an owl text that is never shown)
+    rom.patch(0x01, 0x21EE, ASM("""
+        ld   a, [$C11C]
+        cp   $00
+        jr   nz, $0D
+        ld   a, [$C17B]
+        and  a
+        jr   nz, $07
+        ldh  a, [hMapId]
+        add  a, $56
+        call $2385
+        ret
+    """), ASM("""
+        ld   a, [$C11C]
+        and  a
+        ret  nz
+        ld   a, [$C17B]
+        and  a
+        ret  nz
+        ldh  a, [hMapId]
+        and  $6F
+        add  a, $56
+        jp   $2385
+    """), fill_nop=True)
+    rom.texts[0xC5] = formatText("Color Dungeon", center=True)
+
+
+def removeDungeonTexts(rom, *, keep_names=False):
     # remove dungeon name dialogs
-    rom.patch(0x01, 0x21FB, ASM("""
-        ldh a, [hMapId]
-        add LOW($056)
-        call OpenDialogInTable0
-    """), "", fill_nop=True)
+    if not keep_names:
+        rom.patch(0x01, 0x21FB, ASM("""
+            ldh a, [hMapId]
+            add LOW($056)
+            call OpenDialogInTable0
+        """), "", fill_nop=True)
 
     # remove hint for where to go next after clearing dungeon
     rom.patch(0x07, 0x25A1, ASM("""

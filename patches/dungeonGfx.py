@@ -55,7 +55,7 @@ def installReadHelper(rom):
 
 
 def apply(rom, settings):
-    if getattr(settings, "doorshuffle", "") != "full":
+    if getattr(settings, "doorshuffle", "") not in ("grouped", "full"):
         return
     from doorshuffle import layout
     bank = rom.banks[0x3E]

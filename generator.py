@@ -223,6 +223,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         patches.hardMode.oneHitKO(rom)
     if settings.superweapons:
         patches.weapons.patchSuperWeapons(rom)
+    if settings.dungeonshuffle:
+        patches.aesthetics.colorDungeonName(rom)
     if settings.textmode == 'fast':
         patches.aesthetics.fastText(rom)
     if settings.textmode == 'none':
@@ -231,7 +233,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     if settings.textmode == 'notextbox':
         patches.chest.shortenDungeonItemTexts(rom)
         patches.aesthetics.fastText(rom)
-        patches.aesthetics.removeDungeonTexts(rom)
+        # Mit Dungeon Shuffle bleibt der Name beim Betreten: sonst sieht man nicht, in welchem Dungeon man gelandet ist
+        patches.aesthetics.removeDungeonTexts(rom, keep_names=settings.dungeonshuffle)
     if not settings.nagmessages:
         patches.aesthetics.removeNagMessages(rom)
     if settings.lowhpbeep == 'slow':
@@ -315,7 +318,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         if spot.item and spot.item.startswith("*"):
             spot.item = spot.item[1:]
         spot.patch(rom, spot.item)
-    patches.enemies.changeBosses(rom, world_setup.boss_mapping, d1_holes=settings.doorshuffle == "full" and settings.dropdowns == "mixed")
+    patches.enemies.changeBosses(rom, world_setup.boss_mapping, d1_holes=settings.doorshuffle in ("grouped", "full") and settings.dropdowns == "mixed")
     patches.enemies.changeMiniBosses(rom, world_setup.miniboss_mapping)
     if settings.enemies == "overworld":
         patches.enemies.randomizeEnemies(rom, seed)

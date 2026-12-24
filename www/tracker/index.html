@@ -169,7 +169,7 @@ select.btn{padding:4px 6px}
   <div class="spacer"></div>
   <select class="btn" id="mode" data-it="modeTitle">
     <option value="basic">Basic</option>
-    <option value="full" data-i="modeFull">Full (alle Dungeons)</option>
+    <option value="full" data-i="modeFull">Full / Grouped</option>
   </select>
   <select class="btn" id="labels" data-it="labelsTitle">
     <option value="nr" data-i="lblNr">Nummern (#)</option>
@@ -249,7 +249,7 @@ de:{
   rGone:x=>`${x} ist gerade nicht erreichbar.`,rNoTargets:"Kein erreichbares Ziel.",wayHere:"Hierher navigieren",reached:x=>`Ziel erreicht: ${x}`,notReachable:"gerade nicht erreichbar",roomTitle:r=>`Raum ${r}`,
   rWithItems:"Mit deinen Items vom Autotracker geprüft (Logik: normal).",rNoItems:"Ohne Item-Prüfung: Der Autotracker liefert gerade keine Items.",
 
-  modeFull:"Full (alle Dungeons)",
+  modeFull:"Full / Grouped",
   bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
   romOk:"Raumzuordnung aus der ROM geladen.",romNoMix:"Das ist keine ROM mit Door Shuffle Full (oder eine aus einer älteren Version). Es wurde nichts übernommen.",
   romNew:"Das ist ein anderer Seed als bisher. Den Stand von Full leeren und neu anfangen?",atNeedRom:"Full: bitte oben die gespielte ROM laden",
@@ -264,6 +264,7 @@ de:{
   bLangT:"Sprache: Deutsch / English",
   filterPh:"Raum suchen, z. B. 10F",routePh:"Weg zu Raum …, z. B. 106 (W)",
   pickHint:"Klick auf einen Raum legt ihn auf die Fläche.",
+  pickEntrance:"Eingang noch unbekannt: Klick auf den Eingangsraum, in dem du gelandet bist.",entranceRooms:"Eingangsräume",
   pickPending:x=>`Ausgang ${x} gewählt: Ziel-Raum anklicken (passende sind markiert).`,
   noMatch:"Kein Treffer.",allPlaced:"Alle Räume liegen auf der Fläche.",
   exits:n=>`${n} ${n===1?"Ausgang":"Ausgänge"}`,placedIn:d=>`liegt in ${d}`,
@@ -337,7 +338,7 @@ en:{
   rGone:x=>`${x} is not reachable right now.`,rNoTargets:"No reachable target.",wayHere:"Navigate here",reached:x=>`Destination reached: ${x}`,notReachable:"not reachable right now",roomTitle:r=>`Room ${r}`,
   rWithItems:"Checked against your items from the autotracker (logic: normal).",rNoItems:"Items not checked: the autotracker is not sending items.",
 
-  modeFull:"Full (all dungeons)",
+  modeFull:"Full / Grouped",
   bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
   romOk:"Room mapping loaded from the ROM.",romNoMix:"This is not a ROM with door shuffle Full (or one from an older version). Nothing was changed.",
   romNew:"This is a different seed than before. Clear the Full progress and start over?",atNeedRom:"Full: please load the ROM you are playing (button at the top)",
@@ -352,6 +353,7 @@ en:{
   bLangT:"Language: Deutsch / English",
   filterPh:"Search room, e.g. 10F",routePh:"Path to room …, e.g. 106 (W)",
   pickHint:"Click a room to put it on the canvas.",
+  pickEntrance:"Entrance not known yet: click the entrance room you arrived in.",entranceRooms:"Entrance rooms",
   pickPending:x=>`Exit ${x} selected: click the target room (matching ones are highlighted).`,
   noMatch:"No match.",allPlaced:"All rooms are on the canvas.",
   exits:n=>`${n} ${n===1?"exit":"exits"}`,placedIn:d=>`placed in ${d}`,
@@ -544,7 +546,17 @@ function preDoor(src){return src===1&&connOn()?[["10B/fourblade","bossweg/boss",
 function poolLink(l){return ssMix()&&l.kind==="stairs"&&POOLLINK.has(l.a.split(":")[0]+"|"+[l.ar,l.br].sort().join("|"));}
 function poolFixed(src,a,c,kind){return ssMix()&&kind==="stairs"&&POOLFIX.has(src+"|"+a+"|"+c);}
 // Full: Portale (Miniboss, Sauger usw.) führen zum Eingang des Dungeons, in dem der Raum liegt (Tab), wie im Spiel
-function tabEntrance(nr){return DUNG[nr].units.find(u=>u.entrance);}
+// Full: Die Eingangsräume sind untereinander getauscht (nicht D7, LOBBIES in doorshuffle/full.py). Eingang eines Tabs ist der
+// Eingangsraum, der dort liegt; null, solange man ihn nicht kennt
+function lobbyMix(nr){return isFull(nr)&&+nr!==7;}
+function ownEntrance(nr){return DUNG[nr].units.find(u=>u.entrance);}
+function tabEntrance(nr){
+  if(!lobbyMix(nr))return ownEntrance(nr);
+  const t=S.dungeons[nr];if(!t)return null;const id=Object.keys(t.tiles).find(k=>UNITS[k].entrance);return id?UNITS[id]:null;
+}
+function entranceArea(nr){const u=tabEntrance(nr);return u?{src:u.src,area:DUNG[u.src].logic.entrance}:null;}
+// Platz-Nummer im Spiel -> Dungeon, dessen Eingangsraum dort liegt
+function entranceSlot(slot){if(slot==null)return null;const r=slot.toString(16).toUpperCase().padStart(3,"0");const d=DATA.dungeons.find(x=>{const u=ownEntrance(x.nr);return u&&u.rooms[0]===r;});return d?+d.nr:null;}
 function portalLink(l){if(!isFull(S.active)||l.kind!=="portal")return l;const e=tabEntrance(S.active);return e?{...l,b:e.id,br:e.rooms[0]}:l;}
 function allLinks(){let ls=DATA.dungeons.flatMap(x=>x.links);
   if(isFull(S.active)){ls=ls.filter(l=>l.kind!=="nightmare");const P=PREBY[S.active],d=D();   // Nightmare-Tür: Vorraum im Tab -> Bossraum des Tabs
@@ -658,7 +670,7 @@ let S=null, pending=null, undo=[], hoverConn=null;
 function key(){return "ladx-door-tracker-"+prefs.mode;}
 function load(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}}
 function save(){try{localStorage.setItem(key(),JSON.stringify(S));localStorage.setItem("ladx-door-tracker-prefs",JSON.stringify(prefs));}catch(e){}}
-function fresh(){return {version:1,active:ORDER[0],dungeons:{},markers:{}};}
+function fresh(){return {version:1,lobby:1,active:ORDER[0],dungeons:{},markers:{}};}
 function loadState(){S=load(key())||fresh();migrate();undo=[];pending=null;}
 // Alte Stände anpassen: zusammengefasste Bausteine (z.B. 16C -> Bossweg) umschreiben, Unbekanntes entfernen
 function migrate(){
@@ -684,15 +696,19 @@ function migrate(){
     d.conns=d.conns.map(c=>({...c,a:mapKey(c.a),b:mapKey(c.b)})).map(c=>valid(c.b)&&isLoop(c.b)?{...c,a:c.b,b:c.a}:c)
       .filter(c=>valid(c.a)&&valid(c.b)&&c.a!==c.b&&d.tiles[c.a.split("|")[0]]&&d.tiles[c.b.split("|")[0]]);
   }
+  // Früher lag in jedem Full-Tab von selbst der Original-Eingang. Ohne Verbindung sagt er nichts aus
+  if(prefs.mode==="full"&&!S.lobby)for(const nr of Object.keys(S.dungeons)){const d=S.dungeons[nr],u=lobbyMix(nr)&&ownEntrance(nr);
+    if(u&&d.tiles[u.id]&&!d.conns.some(c=>c.a.startsWith(u.id+"|")||c.b.startsWith(u.id+"|")))delete d.tiles[u.id];}
+  S.lobby=1;
   if(!DUNG[S.active])S.active=ORDER[0];
 }
-function D(nr){nr=nr??S.active;if(!S.dungeons[nr]){S.dungeons[nr]={tiles:{},conns:[],view:null,next:0};const ent=DUNG[nr].units.find(u=>u.entrance);if(ent)S.dungeons[nr].tiles[ent.id]={x:0,y:0};}return S.dungeons[nr];}
+function D(nr){nr=nr??S.active;if(!S.dungeons[nr]){S.dungeons[nr]={tiles:{},conns:[],view:null,next:0};const ent=lobbyMix(nr)?null:ownEntrance(nr);if(ent)S.dungeons[nr].tiles[ent.id]={x:0,y:0};}return S.dungeons[nr];}
 function snap(){undo.push(JSON.stringify(S));if(undo.length>200)undo.shift();}
 function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());pending=null;save();renderAll();}
 // Nimmt der Dungeon am Raum-Pool teil? Bei Full alle
 function isFull(nr){return prefs.mode==="full"&&!!DUNG[nr];}
 function pool(nr){
-  if(isFull(nr)) return DATA.dungeons.filter(d=>isFull(d.nr)).flatMap(d=>d.units).filter(u=>!(u.src!==nr&&(u.entrance||u.boss||u.fixed)));
+  if(isFull(nr)) return DATA.dungeons.filter(d=>isFull(d.nr)).flatMap(d=>d.units).filter(u=>u.entrance?(lobbyMix(nr)?u.src!==7&&!tabEntrance(nr):u.src===nr):!(u.src!==nr&&(u.boss||u.fixed)));
   return DUNG[nr].units;
 }
 function placedElsewhere(uid,nr){for(const k in S.dungeons){if(+k!==nr&&S.dungeons[k].tiles[uid])return +k;}return null;}
@@ -749,17 +765,18 @@ function renderPool(){
   const hint=document.getElementById("pickHint");
   const pd=pending?doorOf(pending):null;
   hint.className="hint"+(pd?" pending":"");
-  hint.textContent=pd?tr("pickPending",exitName(pd)):tr("pickHint");
+  const noEnt=lobbyMix(nr)&&!tabEntrance(nr);   // Eingangsräume stehen dann als eigene Gruppe oben
+  hint.textContent=pd?tr("pickPending",exitName(pd)):noEnt?tr("pickEntrance"):tr("pickHint");
   const groups={};
   for(const u of pool(nr)){
     if(d.tiles[u.id])continue;
     if(f&&!u.label.includes(f)&&!u.name.toUpperCase().includes(f))continue;
-    (groups[u.src]=groups[u.src]||[]).push(u);
+    const g=noEnt&&u.entrance?-1:u.src;(groups[g]=groups[g]||[]).push(u);
   }
-  const srcs=Object.keys(groups).map(Number).sort((a,b)=>(a===nr?-1:b===nr?1:a-b));
+  const srcs=Object.keys(groups).map(Number).sort((a,b)=>(a<0?-1:b<0?1:a===nr?-1:b===nr?1:a-b));
   if(!srcs.length){el.innerHTML=`<div class="hint" style="padding:8px">${f?tr("noMatch"):tr("allPlaced")}</div>`;return;}
   for(const s of srcs){
-    if(srcs.length>1||isFull(nr)){const g=document.createElement("div");g.className="grp";g.textContent=`${dname(s)} · ${DUNG[s].long}`;el.appendChild(g);}
+    if(srcs.length>1||isFull(nr)){const g=document.createElement("div");g.className="grp";g.textContent=s<0?tr("entranceRooms"):`${dname(s)} · ${DUNG[s].long}`;el.appendChild(g);}
     for(const u of groups[s].sort((a,b)=>a.label.localeCompare(b.label))){
       const other=placedElsewhere(u.id,nr);
       const it=document.createElement("div");
@@ -940,7 +957,7 @@ function connect(a,b,nosnap,extra){
 }
 function removeConn(cid){snap();const d=D();d.conns=d.conns.filter(c=>c.id!==cid);hoverConn=null;save();renderDoors();renderLines();renderStatus();renderTabs();}
 function removeTile(id){
-  const u=UNITS[id];if(u.entrance&&u.src===S.active&&!confirm(tr("cfRemoveEntrance")))return;
+  const u=UNITS[id];if(u.entrance&&!confirm(tr("cfRemoveEntrance")))return;
   snap();const d=D();delete d.tiles[id];d.conns=d.conns.filter(c=>!c.a.startsWith(id+"|")&&!c.b.startsWith(id+"|"));
   if(pending&&pending.startsWith(id+"|"))pending=null;save();renderAll();
   autoArrange();
@@ -1141,8 +1158,8 @@ function buildGraph(){
       if(isFull(tab)&&f==="NIGHTMARE"){const P=PREBY[tab];if(!P)continue;   // Nightmare-Tür: in den Bossraum dieses Dungeons, mit dessen Schlüssel
         add(src,a,tab,P.target,tab,f,1,{kind:"fixed",ua:AU[src+"|"+a],ub:AU[tab+"|"+P.target]});
         add(tab,P.target,src,a,tab,P.back,1,{kind:"fixed",ua:AU[tab+"|"+P.target],ub:AU[src+"|"+a]});continue;}
-      if(isFull(tab)&&kind==="portal"){const ent=DUNG[tab].logic.entrance;   // zum Eingang dieses Dungeons
-        add(src,a,tab,ent,src,f,1,{kind:"fixed",ua:AU[src+"|"+a],ub:AU[tab+"|"+ent]});add(tab,ent,src,a,src,k,1,{kind:"fixed",ua:AU[tab+"|"+ent],ub:AU[src+"|"+a]});continue;}
+      if(isFull(tab)&&kind==="portal"){const E=entranceArea(tab);if(!E)continue;   // zum Eingang dieses Dungeons
+        add(src,a,E.src,E.area,src,f,1,{kind:"fixed",ua:AU[src+"|"+a],ub:AU[E.src+"|"+E.area]});add(E.src,E.area,src,a,src,k,1,{kind:"fixed",ua:AU[E.src+"|"+E.area],ub:AU[src+"|"+a]});continue;}
       add(src,a,src,b,src,f,1,{kind:"fixed",ua:AU[src+"|"+a],ub:AU[src+"|"+b]});add(src,b,src,a,src,k,1,{kind:"fixed",ua:AU[src+"|"+b],ub:AU[src+"|"+a]});}
     for(const k in S.walked||{}){const i=k.indexOf("|"),uid=k.slice(0,i),[a,b]=k.slice(i+1).split(">");
       if(UNITS[uid]&&UNITS[uid].src===src&&d.tiles[uid])add(src,a,src,b,src,null,0,{kind:"inner",area:a,walked:true});}
@@ -1182,15 +1199,15 @@ function startNode(G){
     const pg=!!DUNG[u.src].logic.pegs;
     return {key:nk(u.src,area,pg?(prefs.peg||0):0),label:tr("fromLink",room),peg:pg?(prefs.peg||0):null};
   }
-  const lg=DUNG[S.active].logic;
-  if(!G.AU[S.active+"|"+lg.entrance])return null;
-  return {key:nk(S.active,lg.entrance,0),label:tr("fromEntrance")};
+  const E=entranceArea(S.active);
+  if(!E||!G.AU[E.src+"|"+E.area])return null;
+  return {key:nk(E.src,E.area,0),label:tr("fromEntrance")};
 }
 // Erreichbarkeit (0-1-BFS) mit Merkern als Fixpunkt
 function solve(){
   const G=buildGraph(),st=startNode(G);if(!st)return {error:tr("rNoStart")};
   const ctx={items:AT.hasItems&&prefs.auto?AT.items:null,flags:new Map(),got:new Set()};
-  const ent=DUNG[S.active].logic.entrance,sq=G.AU[S.active+"|"+ent]?nk(S.active,ent,0):null;
+  const E=entranceArea(S.active),sq=E&&G.AU[E.src+"|"+E.area]?nk(E.src,E.area,0):null;
   let dist,prev;
   for(let round=0;round<10;round++){
     dist={[st.key]:0};prev={};const dq=[st.key];
@@ -1329,8 +1346,9 @@ function atConnect(){
 // Zu welchem Dungeon-Tab gehört ein Raum? Liegt er schon irgendwo, dort; sonst Eingang = eigener Dungeon;
 // bei Full liegen gewanderte Räume in dem Dungeon, dessen Eingang man zuletzt betreten hat.
 function dungeonFor(uid,slot){
-  const t=tabOf(uid);if(t!=null)return t;
-  const u=UNITS[uid];
+  const t=tabOf(uid),u=UNITS[uid];
+  if(u.entrance&&lobbyMix(u.src)){const e=entranceSlot(slot);if(e!=null)return e;}   // die Platz-Nummer ist eindeutig
+  if(t!=null)return t;
   if(u.entrance||u.boss||u.fixed)return u.src;
   if(isFull(u.src)){
     // Die Platz-Nummer verrät die Raumgruppe: $1xx D1-D6, $2xx D7/D8, $3xx Farb-Dungeon
@@ -1419,7 +1437,7 @@ function onLocation(room,x,y){
   const changed=!prev||prev.r!==r;
   if(changed&&prev){
     const pos=q=>`${q.r} (${q.x},${q.y})`;let res,fall=null;
-    if(!prev.info||!info)res=tr("logOutside");
+    if(!prev.info||!info||lobbyMix(UNITS[info.uid].src)&&UNITS[info.uid].entrance&&tabOf(prev.info.uid)!=null&&entranceSlot(slot)!==tabOf(prev.info.uid))res=tr("logOutside");   // auch: Eingangsraum eines anderen Dungeons (nie über eine Tür)
     else if(prev.info.uid===info.uid)res=tr("logSameTile");
     else{fall=holeFall(prev,now);res=fall?holeAuto(prev,now,fall):autoLink(prev,now);}
     atLog(`${pos(prev)} → ${pos(now)}: ${res}`);
@@ -1453,6 +1471,10 @@ function onLocation(room,x,y){
     const tab=dungeonFor(info.uid,slot);AT.dungeon=tab;
     if(tab!==S.active){S.active=tab;pending=null;ROUTE=null;RQ.value="";lastRouteKey=null;D(tab);save();renderAll();}
     if(prefs.mode==="full"&&UNITS[info.uid].boss&&!D().tiles[info.uid]){snap();placeTile(info.uid);save();renderAll();}
+    if(lobbyMix(tab)&&UNITS[info.uid].entrance&&!D().tiles[info.uid]){   // Eingangsraum erkannt; ein falsch hingelegter ohne Verbindung weicht
+      snap();const o=tabEntrance(tab);if(o&&!D().conns.some(c=>c.a.startsWith(o.id+"|")||c.b.startsWith(o.id+"|")))delete D().tiles[o.id];
+      for(const k in S.dungeons)if(+k!==tab&&S.dungeons[k].tiles[info.uid]&&!S.dungeons[k].conns.some(c=>c.a.startsWith(info.uid+"|")||c.b.startsWith(info.uid+"|")))delete S.dungeons[k].tiles[info.uid];
+      if(!tabEntrance(tab)){placeTile(info.uid);save();renderAll();}}
     if(D().tiles[info.uid])ensureVisible(info.uid);
   }
   renderLink();
@@ -1557,7 +1579,7 @@ function computeLayout(){
   const bounds=()=>{let x1=-1e9,y1=-1e9;for(const id in pos){const [w,h]=cellSize(id);x1=Math.max(x1,pos[id][0]+w);y1=Math.max(y1,pos[id][1]+h);}return [x1,y1];};
   const degree=id=>geo[id].length+soft[id].length;
   // Startpunkte: Eingang zuerst, dann die größten Gruppen
-  const order=ids.slice().sort((a,b)=>(UNITS[b].entrance&&UNITS[b].src===S.active)-(UNITS[a].entrance&&UNITS[a].src===S.active)||degree(b)-degree(a));
+  const order=ids.slice().sort((a,b)=>!!UNITS[b].entrance-!!UNITS[a].entrance||degree(b)-degree(a));
   const loose=[];
   for(const start of order){
     if(pos[start])continue;

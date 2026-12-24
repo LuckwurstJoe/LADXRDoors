@@ -626,30 +626,92 @@ def _patch_color_status(rom):
 
 def _fix_lava_color(rom):
     """Lava ($06) gibt es im Original nur in D8, in den anderen Dungeons ist sie mit der Boden-Palette eingetragen.
-    Palette 2 (rot/gelb) ist in allen Dungeons gleich. Umgekehrt tiefes Wasser ($0E, $1B) in D8: Palette 7 (blau)."""
+    Palette 2 (rot/gelb) ist in allen Dungeons gleich. Umgekehrt Wasser ($0E, $1B) in D8 und D3 (dort sonst grün): Palette 7 (blau)."""
     attributes = rom.banks[0x23]
     for map_nr in DUNGEON_MAPS:
         addr = _attributes_addr(rom, map_nr)
         attributes[addr + 0x06 * 4:addr + 0x06 * 4 + 4] = b"\x02" * 4
-        if map_nr == 7:
+        if map_nr in (2, 7):
             for obj in (0x0E, 0x1B):
                 attributes[addr + obj * 4:addr + obj * 4 + 4] = b"\x07" * 4
 
 
+def _lobby_arrival(room):
+    from doorshuffle.full import ENTRANCE_ARRIVAL, COLOR_ARRIVAL
+    return COLOR_ARRIVAL if room == 0x312 else ENTRANCE_ARRIVAL
+
+
+def _swap_lobbies(rom, lobbies):
+    """Eingangsräume getauscht (vor _move, alle Räume liegen noch an ihrem Original-Platz): Der Ausgang nach draußen gehört zum
+    Dungeon, nicht zum Raum. Ebenso das Miniboss-Portal, das hat im Farb-Dungeon keine Ziele."""
+    from doorshuffle.full import ENTRANCE_ROOM
+    exits = {}
+    for d, room in ENTRANCE_ROOM.items():
+        table, index = _rooms_raw(rom, room)
+        offsets = list(_warp_offsets(table[index]))
+        assert len(offsets) == 1, f"Eingangsraum {room:03X}: {len(offsets)} Warps"
+        exits[d] = bytes(table[index][offsets[0]:offsets[0] + 5])
+    for d, room in lobbies.items():
+        table, index = _rooms_raw(rom, room)
+        raw = bytearray(table[index])
+        offset = next(_warp_offsets(raw))
+        raw[offset:offset + 5] = exits[d]
+        table[index] = raw
+        # Portal ($61) in der Raummitte
+        entities = [e for e in _entity_list(rom, room) if e[1] != 0x61]
+        if d != 0:
+            entities.append((0x34, 0x61))
+        rom.entities[room] = b"".join(bytes(e) for e in entities) + b"\xFF"
+        # Spielstand (14:4DF1, 14:4E3C): Ankunftsstelle nach Save & Quit
+        rom.banks[0x14][0x0E3C + 4 if d == 0 else 0x0DF1 + (d - 1) * 5 + 4] = _lobby_arrival(room)[1]
+    # Oberwelt nach Ereignissen (z.B. D4 nach dem Wasserfall): eigene Raumdaten, von _move nicht erfasst
+    for name in ("Alt0E", "Alt2B", "Alt8C", "Alt06", "Alt1B", "Alt79"):
+        _alt_arrival(rom, name, lobbies)
+
+
+def _entity_list(rom, room):
+    raw = rom.entities[room]
+    return [(raw[n], raw[n + 1]) for n in range(0, len(raw) - 1, 2) if raw[n] != 0xFF]
+
+
+def _alt_arrival(rom, name, lobbies):
+    from doorshuffle.full import ENTRANCE_ROOM
+    from roomEditor import RoomEditor
+    entrance_of = {room: d for d, room in ENTRANCE_ROOM.items()}
+    re = RoomEditor(rom, name)
+    changed = False
+    for warp in re.getWarps():
+        if warp.warp_type != 0 and warp.room in entrance_of:
+            arrival = _lobby_arrival(lobbies[entrance_of[warp.room]])
+            changed |= (warp.target_x, warp.target_y) != arrival
+            warp.target_x, warp.target_y = arrival
+    if changed:
+        re.store(rom)
+
+
 def apply_plan(rom, plan):
     """Door Shuffle "Full": Räume auf ihre Plätze legen, Raster, Warps und Portale schreiben (doorshuffle/full.py)."""
-    from doorshuffle.full import ENTRANCE_ROOM, ENTRANCE_ARRIVAL
+    from doorshuffle.full import ENTRANCE_ROOM
     from patches.doorShuffle import MINIBOSS_PORTAL_ROOM
     host = plan.host_of_room()
+    entrance_of = {room: d for d, room in ENTRANCE_ROOM.items()}
+    lobbies = dict(plan.lobbies)        # Dungeon -> Raum, der dort Eingangsraum ist
+    lobbies[7] = ENTRANCE_ROOM[7]
+    _swap_lobbies(rom, lobbies)
     moves = {room: slot for room, slot in plan.slots.items() if room != slot}
     grids = plan.grids()
 
     # Warps: Ziel ist der neue Platz auf der Karte des Gastdungeons
     def target(source, room):
         d = host.get(source)
+        # Eingangsräume liegen immer auf dem Platz des Originals. Von draußen (auch aus dem Ausgang eines anderen Eingangsraums, wenn
+        # Eingänge gemischt sind) geht es in den Dungeon, zu dem der Eingang gehört; von drinnen zum eigenen Eingang.
+        if room in entrance_of and (d is None or source in entrance_of):
+            e = entrance_of[room]
+            return room, map_of(e), _lobby_arrival(lobbies[e])
         # 174: dorthin statt zum Eingang schickt der Miniboss Blaino in D4 (patches/enemies.py)
-        if d is not None and (room in ENTRANCE_ROOM.values() or room == 0x174) and host.get(room) not in (None, d):
-            return ENTRANCE_ROOM[d], map_of(d), ENTRANCE_ARRIVAL   # zum Eingang des Dungeons, in dem der Raum jetzt liegt
+        if d is not None and (room in entrance_of or room == 0x174 and host.get(room) != d):
+            return ENTRANCE_ROOM[d], map_of(d), _lobby_arrival(lobbies[d])   # zum Eingang des Dungeons, in dem der Raum jetzt liegt
         if room in host:
             # Boss-Shuffle: Angler Fish (1EF/1FF) und Evil Eagle (2E8/2F8) kämpfen in ihrer eigenen Seitenansicht. Aus dem
             # Bossraum eines anderen Dungeons führt dann ein Warp auf die Karte von D4/D7 und von dort wieder zurück.
@@ -682,8 +744,8 @@ def apply_plan(rom, plan):
             continue   # Farb-Dungeon: kein Portal
         portals = [r for r in MINIBOSS_PORTAL_ROOM.values() if host.get(r) == d]
         own = MINIBOSS_PORTAL_ROOM[d]
-        room = own if own in portals else portals[0] if portals else ENTRANCE_ROOM[d]
-        rom.banks[0x19][0x0201 + (d - 1) * 2] = plan.slots[ENTRANCE_ROOM[d]] & 0xFF
+        room = own if own in portals else portals[0] if portals else lobbies[d]
+        rom.banks[0x19][0x0201 + (d - 1) * 2] = ENTRANCE_ROOM[d] & 0xFF
         rom.banks[0x19][0x0202 + (d - 1) * 2] = plan.slots[room] & 0xFF
     # Ankunft oberhalb der Insel im Raum mit Cue Ball (patches/enemies.py): Vergleich mit dem neuen Platz des Raums
     import patches.enemies

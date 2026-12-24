@@ -276,19 +276,20 @@ class WorldSetup:
         if settings.doorshuffle != "none":
             import doorshuffle.layout
             sources = sideview = None
-            if settings.doorshuffle == "full":
+            if settings.doorshuffle in ("grouped", "full"):
                 # Sidescroller Shuffle: 2D-Sektionen unter den Treppen neu verteilen (vor den Layouts, sie hängen daran)
                 import doorshuffle.sidescroll
                 import doorshuffle.full
                 self.sidescroll = doorshuffle.sidescroll.shuffle(rnd, settings.sidescrollers)
                 sources = self.sidescroll.sources()
                 sideview = self.sidescroll.sideview(doorshuffle.full.SIDEVIEW)
-            if settings.doorshuffle == "full":
-                # Die Räume aller Dungeons werden auf alle Dungeons verteilt
+            if settings.doorshuffle in ("grouped", "full"):
+                # Die Räume aller Dungeons werden auf alle Dungeons verteilt ("Grouped": nur innerhalb zufälliger Gruppen)
                 import doorshuffle.full
                 mixed = self.sidescroll if self.sidescroll.mode == "mixed" else None
                 self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed,
-                                                                          dropdowns=settings.dropdowns == "mixed"))
+                                                                          dropdowns=settings.dropdowns == "mixed",
+                                                                          grouped=settings.doorshuffle == "grouped"))
                 if mixed is not None:
                     mixed.pairs = doorshuffle.full.full_plan(self.door_layouts).sidescroll_pairs
                     mixed.connector = doorshuffle.full.full_plan(self.door_layouts).sidescroll_connector

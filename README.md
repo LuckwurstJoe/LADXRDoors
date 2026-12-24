@@ -13,14 +13,15 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 ### Door shuffle modes
 
 * **Basic**: The rooms of each dungeon are shuffled within that dungeon.
-* **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. Some rooms always stay in their own dungeon, such as the entrances, the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Miniboss rooms with a warp are only swapped with each other, so each of D1–D8 has exactly one. The miniboss itself stays in its dungeon unless *Miniboss shuffle* is on. Keys, map and compass always count for the dungeon you are in.
+* **Grouped**: Like Full, but the nine dungeons are split into three random groups of three that only swap rooms with each other. Finding out which dungeons belong together is up to you.
+* **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. The entrance rooms are swapped with each other (except in D7), so the first room no longer tells you which dungeon you are in. Some rooms always stay in their own dungeon, such as the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Miniboss rooms with a warp are only swapped with each other, so each of D1–D8 has exactly one. The miniboss itself stays in its dungeon unless *Miniboss shuffle* is on. Keys, map and compass always count for the dungeon you are in.
 
 ### What the door shuffle takes care of
 
 * **Solvable seeds.** Every layout is checked with the item logic before it is used. This includes keys, one-way passages, drops, switch states, miniboss portals and dungeon-specific puzzles such as the D7 pillars and ball.
 * **No loose ends.** Every exit has a partner. Dead-end chains can happen, but no door leads nowhere.
 * **Puzzles stay together.** Rooms that only work together always end up in the same dungeon, for example the four Master Stalfos fights or the D4 tile puzzle and the room that shows its solution.
-* **Correct graphics.** In Full, rooms from other dungeons keep the floor and walls of the dungeon they are in, while statues, decorations and enemies show their own graphics.
+* **Correct graphics.** In Grouped and Full, rooms from other dungeons keep the floor and walls of the dungeon they are in, while statues, decorations and enemies show their own graphics.
 * **Dungeon info at a glance.** Inside a dungeon the status bar shows the small keys you are carrying (X for more than nine) and the Nightmare Key once you have it.
 * **Chest and key counter.** Open the status window with Select in the Start menu while inside a dungeon to see how many chests and checks you have already collected in it, and how many of its small keys you have found. The total number of small keys is revealed by the dungeon map, the total number of chests by the compass (?? until then). If the seed has no maps and compasses, the totals are always shown.
 
@@ -34,7 +35,7 @@ The branch comes with a door tracker that runs in the browser. It shows the room
 
 In the web UI the tracker is available at `/tracker/`.
 
-To use the autotracker with Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
+To use the autotracker with Grouped or Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 
 ## Usage
 
@@ -48,6 +49,7 @@ Basic usage:
 With door shuffle:
 ```
 python3 main.py zelda.gbc -s doorshuffle=basic
+python3 main.py zelda.gbc -s doorshuffle=grouped
 python3 main.py zelda.gbc -s doorshuffle=full
 ```
 

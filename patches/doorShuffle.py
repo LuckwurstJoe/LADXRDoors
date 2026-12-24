@@ -200,6 +200,77 @@ TABLE_SIZE = 0x1C00    # bis $7BFF, danach die Loch-Tabelle (doorshuffle/dropdow
 MINIBOSS_PORTAL_ROOM = {1: 0x111, 2: 0x128, 3: 0x145, 4: 0x164, 5: 0x193, 6: 0x1C5, 7: 0x228, 8: 0x23F}
 
 
+BALL_SHEET = 0x66      # Kachelsatz mit der Eisenkugel
+BALL_CODE = 0x3F90     # frei am Ende von Bank 7
+
+
+def _patch_ball_render(rom):
+    """D7, Eisenkugel: Ihre Kacheln liegen im Original immer auf Sprite-Platz 0, weil sie dort nie in Räume mit Goomba, Peahat, Stalfos
+    oder Gibdo kommt (die denselben Platz brauchen). Jetzt sucht sie den Platz, auf dem ihr Kachelsatz geladen ist (siehe ball_sprites).
+    Solange er beim Raumwechsel noch lädt, wird sie nicht gezeichnet, sonst wären kurz Teile eines Gegners zu sehen."""
+    rom.patch(0x07, BALL_CODE, "00" * 0x50, ASM("""
+        ld   hl, $C193          ; wLoadedEntitySpritesheets
+        ld   de, $0000          ; e = Platz, d = ein Satz wartet noch aufs Laden
+    loop:
+        ld   a, [hl+]
+        cp   $66
+        jr   z, found
+        cp   $FE                ; vorgemerkt (bank3e.asm/dungeongfx.asm, DungeonSheetRequest)
+        jr   nz, notPending
+        inc  d
+    notPending:
+        inc  e
+        ld   a, e
+        cp   $04
+        jr   nz, loop
+        ld   a, d
+        and  a
+        ret  nz
+        ld   e, $00             ; nirgends geladen: wie im Original
+        jr   draw
+    found:
+        ldh  a, [$FF91]         ; hNeedsUpdatingEntityTilesA
+        and  a
+        jr   z, notA
+        ld   a, [$C197]         ; wEntityTilesSpriteslotIndexA
+        cp   e
+        ret  z
+    notA:
+        ld   a, [$C10E]         ; wNeedsUpdatingEntityTilesB
+        and  a
+        jr   z, draw
+        ld   a, [$C10D]         ; wEntityTilesSpriteslotIndexB
+        cp   e
+        ret  z
+    draw:
+        ld   a, e
+        swap a
+        ldh  [$FFF5], a         ; hActiveEntityTilesOffset
+        ld   de, $6003          ; WreckingBallSprite
+        call $3BC0              ; RenderActiveEntitySpritesPair
+        xor  a
+        ldh  [$FFF5], a
+        ret
+    """, 0x4000 + BALL_CODE), fill_nop=True)
+    rom.patch(0x07, 0x202A, "110360CDC03B", ASM("call $%04X" % (0x4000 + BALL_CODE)), fill_nop=True)
+
+
+def ball_sprites(rom, rooms):
+    """Kacheln der Eisenkugel in diesen Räumen mitladen, auf dem ersten Sprite-Platz, den kein Gegner braucht.
+    Erst nach aesthetics.updateSpriteData aufrufen (dort heißt $FF: Platz wird nicht gebraucht)."""
+    for room in rooms:
+        data = bytearray(rom.room_sprite_data_indoor[room - 0x100])
+        if BALL_SHEET not in data and 0xFF in data:
+            data[data.index(0xFF)] = BALL_SHEET
+            rom.room_sprite_data_indoor[room - 0x100] = bytes(data)
+
+
+def ball_rooms():
+    """D7 1F und 2F: überall dorthin kann man die Kugel tragen (3F und 4F nur über Treppen, dabei fällt sie herunter)"""
+    from doorshuffle import d7
+    return sorted(room for u in d7.UNITS.values() for room in u["cells"].values() if room < 0x220)
+
+
 def apply(rom, layouts):
     """layouts: Dungeon-Nummer -> DoorLayout. Bei "Basic" bleiben die Räume an ihrer Original-Position im
     Raster, bei "Full" werden sie erst ganz am Ende umgelegt (patches/roomMix.py)."""
@@ -233,6 +304,8 @@ def apply(rom, layouts):
     # D7, Eisenkugel: Nach dem Laden eines Spielstands (auch Save & Quit) liegt sie immer wieder an ihrem Platz in 216. So kann man
     # sie nirgends für immer unerreichbar ablegen. Das Original setzt sie nur, wenn noch kein Raum für sie gespeichert ist.
     rom.patch(0x01, 0x133E, "FA6FDBA7200F3E16", "FA6FDBA700003E16")
+
+    _patch_ball_render(rom)
 
     # 3) Hooks
     # Raumwechsel: RoomTransitionPrepareHandler, "xor a / ld [wEggMazeProgress], a"

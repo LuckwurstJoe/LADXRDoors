@@ -336,6 +336,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         patches.enemies.doubleTrouble(rom)
     import doorshuffle.full
     full_plan = doorshuffle.full.full_plan(logic.world_setup.door_layouts)
+    if logic.world_setup.door_layouts and full_plan is None:
+        patches.doorShuffle.ball_sprites(rom, patches.doorShuffle.ball_rooms())   # "Basic"; sonst macht es apply_plan
     if full_plan is not None:
         # Door Shuffle "Full": die Räume werden erst beim Speichern auf ihre neuen Plätze gelegt, auf einer Kopie.
         # Alle Patches und das Spoiler-Log arbeiten so mit den Original-Raumnummern.

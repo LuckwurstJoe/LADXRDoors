@@ -797,15 +797,11 @@ def _fix_room_palettes(rom):
 
 
 def _patch_ball(rom, plan):
-    """D7, Eisenkugel: In jedem Raum, der in D7 liegt, die Kacheln der Kugel mitladen, soweit kein Gegner den Sprite-Platz
-    braucht. (Zurück an ihren Platz nach Save & Quit: patches/doorShuffle.py, für alle Stufen)"""
+    """D7, Eisenkugel: Kacheln der Kugel in jedem Raum mitladen, der jetzt in D7 1F/2F liegt (patches/doorShuffle.py)"""
+    from patches.doorShuffle import ball_sprites
     for room, d in plan.host_of_room().items():
-        if d == 7:
-            index = plan.slots[room] - 0x100
-            data = bytearray(rom.room_sprite_data_indoor[index])
-            if data[0] == 0xFF and room not in (0x2E8, 0x2F8):
-                data[0] = 0x66
-                rom.room_sprite_data_indoor[index] = bytes(data)
+        if d == 7 and not 0x220 <= room < 0x22F and room not in (0x2E8, 0x2F8):   # 3F/4F und Evil Eagle: dorthin kommt sie nicht
+            ball_sprites(rom, [plan.slots[room]])
 
 
 def set_identity(rom, moves):

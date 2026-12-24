@@ -13,7 +13,7 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 ### Door shuffle modes
 
 * **Basic**: The rooms of each dungeon are shuffled within that dungeon.
-* **Grouped**: Like Full, but the nine dungeons are split into three random groups of three that only swap rooms with each other. Finding out which dungeons belong together is up to you.
+* **Grouped**: Like Full, but the nine dungeons are split into three random groups of three that only swap rooms with each other. Finding out which dungeons belong together is up to you (suggested by Catobat).
 * **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. The entrance rooms are swapped with each other (except in D7), so the first room no longer tells you which dungeon you are in. Some rooms always stay in their own dungeon, such as the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Miniboss rooms with a warp are only swapped with each other, so each of D1–D8 has exactly one. The miniboss itself stays in its dungeon unless *Miniboss shuffle* is on. Keys, map and compass always count for the dungeon you are in.
 
 ### What the door shuffle takes care of

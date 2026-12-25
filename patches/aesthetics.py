@@ -628,7 +628,7 @@ def colorDungeonName(rom):
         add  a, $56
         jp   $2385
     """), fill_nop=True)
-    rom.texts[0xC5] = formatText("Color Dungeon", center=True)
+    rom.texts[0xC5] = b"Level 0--".ljust(16) + b"Color Dungeon".rjust(16) + b"\xff"   # same layout as the other names ($056-$05D)
 
 
 def removeDungeonTexts(rom, *, keep_names=False):

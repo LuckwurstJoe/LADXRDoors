@@ -1,7 +1,7 @@
 """Baut die LADXR-Logik für einen gemischten Dungeon aus dem DoorLayout."""
 from logic.requirements import AND, OR, FOUND, COUNT
 from logic.location import Location
-from doorshuffle.layout import peg_split
+from doorshuffle.layout import peg_split, link_reqs, lock_needs
 from locations.all import Chest, HeartPiece, DungeonChest, DroppedKey, OwlStatue, HeartContainer, Instrument, TunicFairy, HookshotDrop
 from locations.keyLocation import KeyLocation
 from locations.items import *
@@ -37,6 +37,7 @@ def _requirements(options, world_setup, r, data, lay):
         # Glitch-Verbindungen: nur in Glitched/Hell-Logik, sonst keine Verbindung
         "SUPERJUMP": AND(r.wall_clip, r.super_jump_feather) if glitched else False,
         "LOCK": FOUND(key, lay.lock_count()),
+        **{f"LOCK#{n}": FOUND(key, n) for n in range(1, lay.lock_count() + 1)},   # je Schloss, siehe _lock_req
         "BOMB": BOMB,
         "FEATHER": FEATHER,
         "FEATHER_HOOKSHOT": OR(FEATHER, HOOKSHOT),
@@ -54,6 +55,7 @@ def _requirements(options, world_setup, r, data, lay):
         "MINIBOSS_C2": mb_c2,
         "BOSS": boss,
         "NIGHTMARE": nightmare,
+        "BOSS_NIGHTMARE": AND(boss, nightmare),
         "SWITCH": r.hit_switch,
         "FIRE": r.fire,
         "BRACELET": POWER_BRACELET,
@@ -202,11 +204,17 @@ class DoorShuffleDungeon:
             for st in states:
                 loc[area_key + (st,)].connect(target, req, back=False)
 
+        # Instrumente-Räume gemischt: jedes Schloss verlangt nur so viele Schlüssel wie nötig (layout.lock_needs), sonst alle
+        needs = lock_needs(data, lay) if hasattr(data, "BOSS_EXIT") else {}
+
+        def _lock_req(req, lock):
+            return req + f"#{needs[lock]}" if lock in needs and isinstance(req, str) and peg_split(req)[1] == "LOCK" else req
+
         flags = {}
         spots = {}
         for uname, u in data.UNITS.items():
-            for a, b, fwd, back in u["inner"]:
-                link((uname, a), (uname, b), fwd, back)
+            for n, (a, b, fwd, back) in enumerate(u["inner"]):
+                link((uname, a), (uname, b), *(_lock_req(q, ("block", uname, n)) for q in (fwd, back)))
             for area, kind, room, req in u["checks"]:
                 if kind == "owl":
                     if options.owlstatues not in ("dungeon", "both"):
@@ -236,8 +244,7 @@ class DoorShuffleDungeon:
         for a, b, typ in lay.connections:
             ua, sa = lay.slot(a)
             ub, sb = lay.slot(b)
-            req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
-            link((ua, sa[5]), (ub, sb[5]), req, False if typ in ("oneway", "drop", "loop") else req)
+            link((ua, sa[5]), (ub, sb[5]), *(_lock_req(q, ("tür", a, b)) for q in link_reqs(data, typ)))
         for fl in data.FIXED_LINKS:
             req = fl[2] if len(fl) > 2 else None
             back = fl[3] if len(fl) > 3 else req
@@ -261,9 +268,9 @@ class DoorShuffleDungeon:
                         if peg is None or peg == st:
                             edges.setdefault(a + (st,), []).append((b + (st,), rq, doors))
             for uname, u in data.UNITS.items():
-                for a, b, fwd, back in u["inner"]:
-                    edge((uname, a), (uname, b), fwd, 0)
-                    edge((uname, b), (uname, a), back, 0)
+                for n, (a, b, fwd, back) in enumerate(u["inner"]):
+                    edge((uname, a), (uname, b), _lock_req(fwd, ("block", uname, n)), 0)
+                    edge((uname, b), (uname, a), _lock_req(back, ("block", uname, n)), 0)
             if len(states) > 1:
                 for sw in getattr(data, "SWITCHES", ()):
                     for st in states:
@@ -271,9 +278,9 @@ class DoorShuffleDungeon:
             for a, b, typ in lay.connections:
                 ua, sa = lay.slot(a)
                 ub, sb = lay.slot(b)
-                req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
+                req, back = (_lock_req(q, ("tür", a, b)) for q in link_reqs(data, typ))
                 edge((ua, sa[5]), (ub, sb[5]), req, 1)
-                edge((ub, sb[5]), (ua, sa[5]), False if typ in ("oneway", "drop", "loop") else req, 1)
+                edge((ub, sb[5]), (ua, sa[5]), back, 1)
             back_edges = {}
             for n, lst in edges.items():
                 for m, rq, doors in lst:

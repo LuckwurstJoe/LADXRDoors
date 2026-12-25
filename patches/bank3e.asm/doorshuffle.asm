@@ -5,12 +5,15 @@
 ; schaltet kurz auf Bank $37 und zurück auf $3E). Einträge zu je 8 Bytes, Ende mit $80:
 ;   +0 MapId (hMapId)
 ;   +1 Raum (hMapRoom) des Raums, der verlassen wird
-;   +2 Bewegungsrichtung (0 rechts, 1 links, 2 hoch, 3 runter, wie wRoomTransitionDirection)
+;   +2 Bit 0-1 Bewegungsrichtung (0 rechts, 1 links, 2 hoch, 3 runter, wie wRoomTransitionDirection)
+;      Bit 2-6 Mitte dieses Ausgangs / 8 (Koordinate wie +3), nur wenn Bit 4-7 der Flags nicht 0 sind
 ;   +3 Koordinate von (Y bei rechts/links, X bei hoch/runter) - inklusive
 ;   +4 Koordinate bis - exklusive
 ;   +5 Zielposition im 8x8-Raster (wIndoorRoom des Zielraums)
-;   +6 neue Koordinate für Link im Zielraum (Y bzw. X)
+;   +6 Mitte des Zieleingangs: neue Koordinate für Link im Zielraum (Y bzw. X)
 ;   +7 Flags: Bit 0 = Schloss (Schlüsseltür/Bombenwand) an diesem Ausgang
+;             Bit 4-7 (ohne Bit 1) = breiter Durchgang: Link behält seinen Abstand zur Mitte, höchstens so viele mal
+;             8 Pixel (0 = immer genau in die Mitte)
 ;             Bit 1 = Wechsel in einen anderen Dungeon (Warp statt Scrollen). Dann gilt:
 ;             +5 = Zielraum (hMapRoom), Bit 4-7 der Flags = Ziel-MapId (0-15)
 
@@ -47,6 +50,7 @@ DoorShuffleFind:
         call DoorShuffleRead
         dec  hl
         dec  hl
+        and  $03
         cp   c
         jr   nz, .next
         ld   a, b
@@ -77,12 +81,9 @@ DoorShuffleFind:
         jr   .next
 .checkLock:
         push hl
-        ld   a, l
+        ld   a, l        ; innerhalb eines Eintrags ändert sich h nie (Tabelle beginnt bei $6000, 8 Bytes je Eintrag)
         add  $07
         ld   l, a
-        ld   a, h
-        adc  $00
-        ld   h, a
         call DoorShuffleRead
         pop  hl
         bit  0, a
@@ -91,9 +92,6 @@ DoorShuffleFind:
         ld   a, l
         add  $05
         ld   l, a
-        ld   a, h
-        adc  $00
-        ld   h, a
         scf
         ret
 .next:
@@ -106,6 +104,43 @@ DoorShuffleFind:
         jr   .loop
 .notFound:
         and  a ; Carry löschen
+        ret
+
+; Neue Koordinate für Link. hl zeigt auf +6 des Eintrags, b = seine Koordinate beim Verlassen. Ausgabe: a
+DoorShuffleArrival:
+        push de
+        call DoorShuffleRead
+        ld   d, a        ; Mitte des Zieleingangs
+        inc  l
+        call DoorShuffleRead
+        and  $F0
+        srl  a
+        ld   e, a        ; größter erlaubter Abstand in Pixeln (0: immer genau in die Mitte)
+        ld   a, l
+        sub  $05         ; +2: Mitte des verlassenen Ausgangs
+        ld   l, a
+        call DoorShuffleRead
+        and  $7C
+        add  a, a
+        ld   h, a
+        ld   a, b
+        sub  h           ; Abstand zur Mitte
+        jr   c, .before
+        cp   e
+        jr   c, .addIt
+        ld   a, e
+.addIt:
+        add  a, d
+        pop  de
+        ret
+.before:
+        add  a, e        ; Übertrag: Abstand ist kleiner als erlaubt
+        jr   c, .inside
+        xor  a
+.inside:
+        add  a, d
+        sub  e
+        pop  de
         ret
 
 DoorShuffleIndoorIncrement:
@@ -129,6 +164,7 @@ DoorShuffleTransition:
         ld   b, a
         call DoorShuffleFind
         jr   nc, .done
+        push bc         ; b = Links Koordinate beim Verlassen
         ; wIndoorRoom = Ziel - Schrittweite, das Spiel addiert die Schrittweite danach selbst
         call DoorShuffleRead
         inc  hl
@@ -139,7 +175,8 @@ DoorShuffleTransition:
         sub  [hl]
         ld   [$DBAE], a ; wIndoorRoom
         pop  hl
-        call DoorShuffleRead ; neue Koordinate
+        pop  bc
+        call DoorShuffleArrival ; neue Koordinate
         ld   b, a
         ld   a, c
         cp   $02
@@ -242,36 +279,25 @@ DoorShuffleStartTransition:
         inc  hl
         call DoorShuffleRead ; neue Koordinate (Y bei rechts/links, X bei hoch/runter)
         ld   b, a
-        ; Ankunft an der gegenüberliegenden Seite des Zielraums
+        ; Ankunft an der gegenüberliegenden Seite des Zielraums ($D404 = X, $D405 = Y)
+        ld   hl, $D404
         ld   a, c
+        cp   $02
+        jr   nc, .upDown
         and  a
-        jr   nz, .notRight
         ld   a, $10          ; nach rechts gegangen: Ankunft links
-        ld   [$D404], a
-        ld   a, b
-        ld   [$D405], a
-        jr   .warp
-.notRight:
-        dec  a
-        jr   nz, .notLeft
+        jr   z, .storeX
         ld   a, $90          ; nach links gegangen: Ankunft rechts
-        ld   [$D404], a
-        ld   a, b
-        ld   [$D405], a
+.storeX:
+        ldi  [hl], a
+        ld   [hl], b
         jr   .warp
-.notLeft:
-        dec  a
-        jr   nz, .down
-        ld   a, b            ; nach oben gegangen: Ankunft unten
-        ld   [$D404], a
-        ld   a, $78
-        ld   [$D405], a
-        jr   .warp
-.down:
-        ld   a, b            ; nach unten gegangen: Ankunft oben
-        ld   [$D404], a
-        ld   a, $20
-        ld   [$D405], a
+.upDown:
+        ld   [hl], b
+        inc  hl
+        ld   [hl], $78       ; nach oben gegangen: Ankunft unten
+        jr   z, .warp
+        ld   [hl], $20       ; nach unten gegangen: Ankunft oben
 .warp:
         xor  a
         ld   [$C124], a      ; wRoomTransitionState: kein Scrollen

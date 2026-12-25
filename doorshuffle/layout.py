@@ -12,7 +12,7 @@ DATA = {1: d1, 2: d2, 3: d3, 4: d4, 0: d0, 5: d5, 6: d6, 8: d8, 7: d7}
 SUPPORTED = list(DATA)   # 0 = Farb-Dungeon; neue Dungeons hinten anhängen, damit sich die Würfel der anderen nicht verschieben
 
 OPPOSITE = {"O": "U", "U": "O", "L": "R", "R": "L"}
-CONVERTIBLE = {"door", "key", "bomb", "oneway"}
+CONVERTIBLE = {"door", "key", "bomb", "oneway", "nightmare"}   # nightmare: Ausgang oben im Boss-Vorraum (bossdoor.py)
 # Verbindungen, die nur mit Glitches gehen: zählen bei der Prüfung des Layouts nie
 GLITCH_REQS = {"SUPERJUMP", "TIGHTJUMP", "BOOTSFEATHER_HARD"}   # TIGHTJUMP: nur Hard-Logik und höher
 # Bedingungen, die Merker brauchen (siehe doorshuffle/logic.py). Ein Merker gilt bei der Prüfung erst,
@@ -158,6 +158,211 @@ def _try_connect(data, rnd):
     return links
 
 
+BEHIND_MAX = 0.85   # Teil hinter dem Boss: höchstens dieser Anteil der Räume (Einheiten) des Dungeons
+BEHIND_TRIES = 8    # so viele Versuche mit derselben gewürfelten Größe, danach etwas kleiner
+
+
+def _behind_boss(data, rnd, free, partners):
+    """Instrumente-Räume gemischt (bossdoor.py): den Teil hinter dem Boss zuerst bauen, als in sich geschlossenes Stück, das nur am
+    Ausgang des Bossraums hängt. Gibt seine Verbindungen zurück."""
+    group = {u: {u} for u in data.UNITS}   # Räume, die über Treppen oder Löcher zusammenhängen, kommen zusammen
+    for fl in data.FIXED_LINKS:
+        a, b = group[fl[0][0]], group[fl[1][0]]
+        if a is not b:
+            a |= b
+            for u in b:
+                group[u] = a
+    slots = {}
+    for sid, (u, s) in free.items():
+        slots.setdefault(u, []).append(sid)
+    front = group[data.ENTRANCE[0]] | group[free[data.BOSS_EXIT][0]]
+    static = data.__dict__.get("_static_plain")   # Wege ohne Türen, ohne Bedingungen: (hin, zurück)
+    if static is None:
+        static = data._static_plain = {}, {}
+        for x, y, _ in _static_edges(data):
+            static[0].setdefault(x[:2], set()).add(y[:2])
+            static[1].setdefault(y[:2], set()).add(x[:2])
+
+    def whole(links):
+        """Erreicht man in diesem Teil vom Bossausgang aus jeden Bereich mit einer Tür, und kommt man von dort zurück?"""
+        area = {s: (free[s][0], free[s][1][5]) for link in links for s in link}
+        oneway = {(a, b) for a, b in links for a, b in ((a, b), (b, a)) if free[a][1][3] == "dropin"}   # Einstieg von oben: nicht hinaus
+        for back in (False, True):
+            doors = {}
+            for a, b in links:
+                for x, y in ((a, b), (b, a)):
+                    if (x, y) not in oneway:
+                        x, y = (area[y], area[x]) if back else (area[x], area[y])
+                        doors.setdefault(x, []).append(y)
+            seen = {area[data.BOSS_EXIT]} | ({data.ENTRANCE} if back else set())
+            todo = list(seen)
+            while todo:
+                n = todo.pop()
+                for m in [*doors.get(n, ()), *static[back].get(n, ())]:
+                    if m not in seen:
+                        seen.add(m)
+                        todo.append(m)
+            if not set(area.values()) <= seen:
+                return False
+        return True
+    most = max(1, int(len(slots) * BEHIND_MAX))
+    # Größe einmal je Dungeon gleichverteilt würfeln. Geht es damit nicht auf, schrittweise kleiner, zuletzt neu würfeln
+    target, tries = data.__dict__.get("_behind_target") or (rnd.randint(1, most), BEHIND_TRIES)
+    if not tries:
+        target, tries = (int(target * 0.85) if target > 1 else rnd.randint(1, most)), BEHIND_TRIES
+    data._behind_target = target, tries - 1
+    options = {a: [b for b in free if b in partners[a]] for a in free}
+    owner = {s: u for s, (u, _) in free.items()}
+    for _ in range(200):
+        region, open_, links = set(), [data.BOSS_EXIT], []
+        while open_:
+            a = open_.pop(rnd.randrange(len(open_)))
+            inside = [b for b in open_ if b in partners[a]]
+            new = [b for b in options[a] if owner[b] not in region and owner[b] not in front]
+            if len(region) >= target:   # nur noch schließen: Räume, die möglichst wenige neue Ausgänge mitbringen
+                count = {b: sum(len(slots.get(u, ())) for u in group[free[b][0]]) for b in new}
+                new = [b for b in new if count[b] == min(count.values())] if not inside else []
+            elif inside and rnd.random() < 0.3:
+                new = []
+            if new:
+                b = rnd.choice(new)
+                region |= group[free[b][0]]
+                open_ += [s for u in sorted(group[free[b][0]]) for s in slots.get(u, ()) if s != b]
+            elif inside:
+                b = rnd.choice(inside)
+                open_.remove(b)
+            else:
+                break
+            links.append((a, b))
+            if len(region) > most:
+                break
+        else:
+            if len(region) >= target and whole(links):
+                data._behind_slots = {s for link in links for s in link}
+                return links
+    raise DoorShuffleFailed()
+
+
+def _behind_open(data, lay):
+    """Kommt man ohne die Nightmare-Tür hinter den Boss?"""
+    if not hasattr(data, "BOSS_EXIT"):
+        return False
+    unit, s = lay.slot(data.BOSS_EXIT)
+    reach = _reachable(data, lay, True, banned=("NIGHTMARE",))
+    return any(n in reach for n in _nodes(data, unit, s[5]))
+
+
+def _lock_graph(data, lay):
+    """Kanten je Bereich mit Kennung des Schlosses: Knoten -> [(Ziel, Bedingung, Schloss oder None)], dazu alle Schlösser.
+    Schloss: ("tür", a, b) für Schlüsseltüren, ("block", Einheit, Nummer des Übergangs in "inner") für Schlüsselblöcke"""
+    key = tuple(lay.connections)
+    cache = getattr(lay, "_lock_graph_cache", None)
+    if cache is not None and cache[0] == key:
+        return cache[1]
+    states = (0, 1) if getattr(data, "PEG_STATES", False) else (None,)
+    graph, locks = {}, []
+
+    def edge(a, b, req, lock):
+        if req is False:
+            return
+        peg, rest = peg_split(req)
+        if rest != "LOCK":
+            lock = None
+        elif lock not in locks:
+            locks.append(lock)
+        for st in states:
+            if peg is None or peg == st:
+                x, y = (a, b) if st is None else (a + (st,), b + (st,))
+                graph.setdefault(x, []).append((y, rest, lock))
+    for un, u in data.UNITS.items():
+        for n, (a, b, fwd, back) in enumerate(u["inner"]):
+            edge((un, a), (un, b), fwd, ("block", un, n))
+            edge((un, b), (un, a), back, ("block", un, n))
+    for fl in data.FIXED_LINKS:
+        req = fl[2] if len(fl) > 2 else None
+        back = fl[3] if len(fl) > 3 else req
+        assert "LOCK" not in (req, back)
+        edge(fl[0], fl[1], req, None)
+        edge(fl[1], fl[0], back, None)
+    for p in data.PORTALS:
+        edge(p[0], p[1], p[2], None)
+    for a, b, typ in lay.connections:
+        (ua, sa), (ub, sb) = lay.slot(a), lay.slot(b)
+        fwd, back = link_reqs(data, typ)
+        edge((ua, sa[5]), (ub, sb[5]), fwd, ("tür", a, b))
+        edge((ub, sb[5]), (ua, sa[5]), back, ("tür", a, b))
+    if len(states) > 1:
+        for un, ar in getattr(data, "SWITCHES", ()):
+            for st in states:
+                graph.setdefault((un, ar, st), []).append(((un, ar, 1 - st), None, None))
+    lay._lock_graph_cache = key, (graph, locks)
+    return graph, locks
+
+
+def _lock_walk(data, graph, opened, nightmare=True, glitches=False):
+    """Erreichbare Knoten, wenn genau die Schlösser aus opened offen sind. glitches: auch Wege, die nur mit Glitches gehen, und alle
+    Merker gelten als gesetzt (so weit könnte jemand höchstens kommen)"""
+    index = _index(data)
+    have = set()
+    while True:
+        seen = {_start(data)}
+        todo = list(seen)
+        while todo:
+            for y, req, lock in graph.get(todo.pop(), ()):
+                if y in seen or lock is not None and lock not in opened or not nightmare and req in ("NIGHTMARE", "BOSS_NIGHTMARE"):
+                    continue
+                if not glitches and (req in GLITCH_REQS or not all(f in have for f in FLAG_REQS.get(req, ()))):
+                    continue
+                seen.add(y)
+                todo.append(y)
+        bits = sum(1 << index.number[n] for n in seen)
+        now = index.flags_in(bits)
+        if glitches or now == have:
+            return seen, bits
+        have = now
+
+
+def lock_needs(data, lay):
+    """Schloss -> so viele kleine Schlüssel verlangt die Logik dafür: eins mehr, als es andere Schlösser gibt, die man öffnen könnte,
+    ohne durch dieses zu gehen. Dann bleibt in jeder Reihenfolge einer übrig. So dürfen Schlüssel für Schlösser hinter dem Boss auch
+    dort liegen, statt dass alle vor dem ersten Schloss sein müssen."""
+    key = tuple(lay.connections)
+    cache = getattr(lay, "_lock_needs_cache", None)
+    if cache is None or cache[0] != key:
+        graph, locks = _lock_graph(data, lay)
+        needs = {}
+        for lock in locks:
+            others = set(locks) - {lock}
+            seen, _ = _lock_walk(data, graph, others, glitches=True)
+            found = {l for x in seen for _, _, l in graph.get(x, ()) if l in others}
+            needs[lock] = min(lay.lock_count(), 1 + len(found))
+        cache = lay._lock_needs_cache = key, needs
+    return cache[1]
+
+
+def _keys_fit(data, lay):
+    """Gibt es eine Reihenfolge, in der alle kleinen Schlüssel und der Nightmare Key einen erreichbaren Platz finden? Der Nightmare Key
+    liegt damit immer vor dem Boss, die Schlüssel davor oder dahinter."""
+    if not hasattr(data, "BOSS_EXIT"):
+        return True
+    graph, _ = _lock_graph(data, lay)
+    needs = lock_needs(data, lay)
+    index = _index(data)
+    total = lay.lock_count()
+    todo, seen = [(0, False)], {(0, False)}
+    while todo:
+        keys, nightmare = todo.pop()
+        if keys == total and nightmare:
+            return True
+        _, bits = _lock_walk(data, graph, {l for l, n in needs.items() if n <= keys}, nightmare)
+        if sum(1 for m in index.spots if m & bits) > keys + nightmare:
+            for state in ([(keys + 1, nightmare)] if keys < total else []) + ([] if nightmare else [(keys, True)]):
+                if state not in seen:
+                    seen.add(state)
+                    todo.append(state)
+    return False
+
+
 def _try_connect_areas(data, rnd):
     """Wie _try_connect, aber auf Ebene der Bereiche (D4): Ein Raum gilt erst als erreicht, wenn der Bereich
     erreicht ist, zu dem ein Ausgang gehört. Jeder Ausgang wird verbunden; die Schlüsseltüren werden zuerst gelegt."""
@@ -174,12 +379,29 @@ def _try_connect_areas(data, rnd):
         del free[b]
         links.append((a, b))
 
-    for _ in range(data.MAX_KEY_DOORS):
+    # Nightmare-Tür (bossdoor.py): zuerst würfeln, an welchem Ausgang der Bossraum hängt, damit alle dieselbe Chance haben.
+    # Nicht an Räumen, die sonst keinen Zugang hätten.
+    boss_links = []
+    behind = _behind_boss(data, rnd, free, partners) if hasattr(data, "BOSS_EXIT") else []
+    for a, b in behind:
+        take(a, b)
+    links.clear()
+    ready = sum(1 for a, b in behind if free_all[a][1][3] in CONVERTIBLE and free_all[b][1][3] in CONVERTIBLE)
+    for sid in [sid for sid, (u, s) in free.items() if s[3] == "boss"]:
+        linked = {n[0] for fl in data.FIXED_LINKS for n in fl[:2]}
+        cands = [t for t, (u, s) in free.items() if t in partners[sid] and (len(data.UNITS[u]["slots"]) > 1 or u in linked)]
+        if not cands:
+            raise DoorShuffleFailed()
+        take(sid, rnd.choice(cands))
+        boss_links.append(links.pop())
+
+    for _ in range(data.MAX_KEY_DOORS - ready):
         conv = [sid for sid, (u, s) in free.items() if s[3] in CONVERTIBLE]
         pairs = [(a, b) for a in conv for b in conv if a < b and b in partners[a]]
         if not pairs:
             raise DoorShuffleFailed()
         take(*rnd.choice(pairs))
+    links += boss_links + behind
 
     static = []
     for un, u in data.UNITS.items():
@@ -303,6 +525,7 @@ def _assign_types(data, lay, links, rnd):
     """Vergibt Türtypen. Es entstehen immer genau so viele Schlüsseltüren wie im Original
     (MAX_KEY_DOORS), nur an anderen Stellen. Gibt None zurück, wenn das nicht möglich ist."""
     locked_sides = set()   # (Raum, Seite): pro Raumseite höchstens ein Schloss (ein "Tür offen"-Bit pro Seite)
+    boss_sides = set()     # Raumseite mit der Nightmare-Tür
     types = {}
     convertible = []
     for a, b in links:
@@ -310,6 +533,12 @@ def _assign_types(data, lay, links, rnd):
         _, sb = lay.slot(b)
         if sa[3] in CONVERTIBLE and sb[3] in CONVERTIBLE:
             convertible.append((a, b))
+        elif "boss" in (sa[3], sb[3]):
+            # Nightmare-Tür: das einzige Schloss an ihrer Raumseite, und keine Drehwand daneben (dieselben Kacheln)
+            types[(a, b)] = "nightmare"
+            door = b if sa[3] == "boss" else a
+            locked_sides.add((lay.slot_room(door), "O"))
+            boss_sides.add((lay.slot_room(door), "O"))
         elif "dropin" in (sa[3], sb[3]):
             types[(a, b)] = "drop"
         elif "shutter" in (sa[3], sb[3]):
@@ -350,7 +579,7 @@ def _assign_types(data, lay, links, rnd):
         side_a = lay.slot(a)[1][2]
         # Drehwände nur mittig (Spalte 4-5) wie im Original, sonst wird die Drehwand falsch gezeichnet
         centered = lay.slot(a)[1][4][0] == 4 and lay.slot(b)[1][4][0] == 4 and not narrow(a, b)
-        if side_a in "OU" and centered and roll < 0.15:
+        if side_a in "OU" and centered and roll < 0.15 and sa not in boss_sides and sb not in boss_sides:
             # Einbahn nur nach oben: Drehwand oben im unteren Raum, Pfeil unten im oberen Raum
             types[(a, b)] = "oneway"
             if side_a == "U":
@@ -363,9 +592,17 @@ def _assign_types(data, lay, links, rnd):
             types[(a, b)] = "door"
     # Einbahn-Verbindungen werden als (von, nach) gespeichert: Drehwand (unten.O -> oben.U), Sprung (X -> dropin)
     for a, b in links:
-        if types[(a, b)] == "drop" and lay.slot(a)[1][3] == "dropin":
+        if types[(a, b)] == "drop" and lay.slot(a)[1][3] == "dropin" or lay.slot(a)[1][3] == "boss":   # Nightmare-Tür: (Tür, Bossraum)
             order[(a, b)] = (b, a)
     return [order.get((a, b), (a, b)) + (types[(a, b)],) for a, b in links]
+
+
+def link_reqs(data, typ):
+    """Bedingungen einer Verbindung (a, b, typ): (von a nach b, von b nach a). False: geht nicht, None: frei"""
+    if typ == "nightmare":   # (Tür, Bossraum)
+        return "NIGHTMARE", data.BOSS_BACK
+    req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
+    return req, False if typ in ("oneway", "drop", "loop") else req
 
 
 def _expand_pegs(data, edges):
@@ -426,10 +663,10 @@ def _areas_graph(data, lay):
     for a, b, typ in lay.connections:
         ua, sa = lay.slot(a)
         ub, sb = lay.slot(b)
-        req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
+        req, back = link_reqs(data, typ)
         edges.append(((ua, sa[5]), (ub, sb[5]), req))
-        if typ not in ("oneway", "drop", "loop"):
-            edges.append(((ub, sb[5]), (ua, sa[5]), req))
+        if back is not False:
+            edges.append(((ub, sb[5]), (ua, sa[5]), back))
     if getattr(data, "PEG_STATES", False):
         edges = _expand_pegs(data, edges)
     edges = _static_edges(data) + edges
@@ -558,18 +795,19 @@ def _index(data):
     return cache
 
 
-def _door_graph(data, lay, locks, reverse):
-    """Türen des Layouts als (Nachbarlisten der Knoten-Nummern, Bitmuster der Quellen); locks: auch Schlüsseltüren"""
+def _door_graph(data, lay, locks, reverse, boss=True):
+    """Türen des Layouts als (Nachbarlisten der Knoten-Nummern, Bitmuster der Quellen); locks: auch Schlüsseltüren,
+    boss: auch die Nightmare-Tür"""
     key = tuple(lay.connections)
     cache = getattr(lay, "_door_graph_cache", None)
     if cache is None or cache[0] != key:
         cache = lay._door_graph_cache = (key, {})
-    graph = cache[1].get((locks, reverse))
+    graph = cache[1].get((locks, reverse, boss))
     if graph is None:
         slots = _index(data).slots
         adj, sources = {}, 0
         for a, b, typ in key:
-            if typ == "key" and not locks:
+            if typ == "key" and not locks or typ == "nightmare" and not boss:
                 continue
             both = typ not in ("oneway", "drop", "loop")
             for x, y in zip(slots[a], slots[b]):
@@ -586,7 +824,7 @@ def _door_graph(data, lay, locks, reverse):
                     else:
                         adj[y] = [x]
                         sources |= 1 << y
-        graph = cache[1][locks, reverse] = adj, sources
+        graph = cache[1][locks, reverse, boss] = adj, sources
     return graph
 
 
@@ -594,7 +832,7 @@ def _reachable(data, lay, allow_locks, reverse=False, flags=None, banned=()):
     """Erreichbare Bereiche. Merker-Bedingungen gelten erst, wenn der Merker gesetzt werden kann:
     vorwärts aus den erreichten Bereichen, rückwärts aus dem übergebenen Satz (vorwärts ermittelt)."""
     index = _index(data)
-    doors, sources = _door_graph(data, lay, bool(allow_locks), bool(reverse))
+    doors, sources = _door_graph(data, lay, bool(allow_locks), bool(reverse), "NIGHTMARE" not in banned)
     # rückwärts: Ziel ist der Eingang in jeder Stellung
     seen = index.goal if reverse else index.start
     while True:
@@ -624,7 +862,7 @@ def _early_ok(data, lay):
     early = getattr(data, "EARLY_AREAS", ())
     if not early:
         return True
-    banned = {"LOCK", "MINIBOSS"}   # bei "Full": auch MINIBOSS@n (Miniboss aus Dungeon n)
+    banned = {"LOCK", "MINIBOSS"} | ({"NIGHTMARE"} if hasattr(data, "BOSS_EXIT") else set())   # bei "Full": auch MINIBOSS@n (Miniboss aus Dungeon n)
     adj = {}
     for a, b, req in _areas_graph(data, lay):
         if req not in banned and not str(req).startswith("MINIBOSS@"):
@@ -687,12 +925,14 @@ def _valid(data, lay):
         for area, kind, room, req in u["checks"]:
             if not all(f in have for f in FLAG_REQS.get(req, ())):
                 return False
-    if not _early_ok(data, lay):
+    if not _early_ok(data, lay) or _behind_open(data, lay) or not _keys_fit(data, lay):
         return False
     if _routes_missing(data, lay):
         return False
     # Worst case Schlüssel: vor dem ersten Schloss müssen genug Item-Plätze erreichbar sein
     open_ = _reachable(data, lay, False)
+    if hasattr(data, "BOSS_EXIT"):   # schon oben mit _keys_fit geprüft
+        return True
     spots = sum(1 for uname, u in data.UNITS.items() for c in u["checks"]
                 if any(n in open_ for n in _nodes(data, uname, c[0])) and c[1] in KEY_SPOTS)
     if spots < lay.lock_count():
@@ -872,7 +1112,12 @@ def _make_fits(data):
         u = data.UNITS[un]
         return (u["pos"][0] + sl[1][0], u["pos"][1] + sl[1][1])
 
+    extra = set(getattr(data, "EXTRA_EXITS", ()))
+
     def fits(a, b):
+        for x, y in ((a, b), (b, a)):   # Bossraum: nur an einen Ausgang, an dem die Nightmare-Tür sitzen kann (zwei Kacheln breit)
+            if slots[x][1][3] == "boss" and (slots[y][1][3] not in CONVERTIBLE or data.WIDTHS.get(y, 2) != 2 or y in extra):
+                return False
         if not (slots[a][0] != slots[b][0] and slots[b][1][2] == OPPOSITE[slots[a][1][2]] and ((a in water) == (b in water))):
             return False
         pa, pb = gridpos(a), gridpos(b)
@@ -915,10 +1160,14 @@ def _problems(data, lay, limit=None):
     spots = sum(1 for m in index.spots if m & open_.bits)
     if not _early_ok(data, lay):
         bad += 2
-    bad += max(0, lay.lock_count() - spots)
+    if not hasattr(data, "BOSS_EXIT"):
+        bad += max(0, lay.lock_count() - spots)
     if bad == 0:   # Wege ohne Etagenwechsel (D7) und Plätze vor der Master-Tür erst prüfen, wenn der Rest stimmt (spart Zeit)
         bad += 2 * _routes_missing(data, lay)
-        bad += max(0, lay.lock_count() + 1 - _nightmare_spots(data, lay))
+        if hasattr(data, "BOSS_EXIT"):
+            bad += not _keys_fit(data, lay)
+        else:
+            bad += max(0, lay.lock_count() + 1 - _nightmare_spots(data, lay))
     return bad
 
 
@@ -929,6 +1178,10 @@ def _plain_types(lay, links):
         ka, kb = lay.slot(a)[1][3], lay.slot(b)[1][3]
         if ka in CONVERTIBLE and kb in CONVERTIBLE:
             t = "door"
+        elif "boss" in (ka, kb):
+            t = "nightmare"
+            if ka == "boss":
+                a, b = b, a
         elif "dropin" in (ka, kb):
             t = "drop"
             if ka == "dropin":
@@ -946,12 +1199,15 @@ def _repair(data, links, rnd, iters=4000):
     links = list(links)
     lay.connections = _plain_types(lay, links)
     cur = _problems(data, lay)
+    behind = data.__dict__.get("_behind_slots", ())
     keep = data.MAX_KEY_DOORS   # die vorab gelegten Schlüssel-Paare bleiben
     for _ in range(iters):
         if cur == 0:
             break
         i, j = rnd.sample(range(keep, len(links)), 2)
         (a, b), (c, d) = links[i], links[j]
+        if (a in behind) != (c in behind):   # der Teil hinter dem Boss bleibt für sich
+            continue
         opts = [p for p in (((a, d), (c, b)), ((a, c), (b, d))) if p[0][1] in partners[p[0][0]] and p[1][1] in partners[p[1][0]]]
         if not opts:
             continue
@@ -969,23 +1225,30 @@ def _extra_exits(data, lay, rnd):
     Sie führen als Einbahn zu einem zufälligen passenden Ausgang eines anderen Raums (Typ "loop")."""
     out = []
     fits = None
+    behind = data.__dict__.get("_behind_slots", ())   # nicht von außen in den Teil hinter dem Boss
     for sid in getattr(data, "EXTRA_EXITS", ()):
         if fits is None:
             fits = _make_fits(data)
         _, s = lay.slot(sid)
         cands = [o[0] for u in data.UNITS.values() for o in u["slots"]
-                 if o[0] not in data.EXTRA_EXITS and o[3] != "dropin" and fits(sid, o[0])]
+                 if o[0] not in data.EXTRA_EXITS and o[3] not in ("dropin", "boss") and o[0] not in behind and fits(sid, o[0])]
         out.append((sid, rnd.choice(cands), "loop"))
     return out
 
 
-def generate(rnd, dungeon=1):
-    return generate_data(rnd, DATA[dungeon], dungeon)
+def generate(rnd, dungeon=1, bossdoors=False, instruments=False):
+    data = DATA[dungeon]
+    if bossdoors and dungeon != 7:
+        from . import bossdoor
+        data = bossdoor.dungeon_data(dungeon, instruments)
+    return generate_data(rnd, data, dungeon)
 
 
 def generate_data(rnd, data, dungeon, attempts=20000):
     """Wie generate, aber mit beliebigen Dungeon-Daten (z.B. bei "Full" zusammengesetzt, siehe full.py).
     Gibt bei zu wenigen Versuchen eine DoorShuffleFailed-Ausnahme."""
+    if hasattr(data, "BOSS_EXIT"):
+        data._behind_target = None
     for attempt in range(attempts):
         lay = DoorLayout(data)
         try:

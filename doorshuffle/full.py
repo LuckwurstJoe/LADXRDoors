@@ -29,6 +29,7 @@ from types import SimpleNamespace
 from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 from . import layout as L
 from . import dropdown
+from . import bossdoor
 
 SOURCES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}   # 0 = Farb-Dungeon
 HOSTS = (1, 2, 3, 4, 5, 6, 7, 8, 0)
@@ -100,6 +101,9 @@ PRE_RENAME = {(2, "bossweg", "start"): "12D", (1, "bossweg", "fourblade"): "10B"
 def pre_boss(connector):
     """Wandernde Boss-Vorräume; connector: Leiter aus dem D1-Keller ist gelöst (dropdown.py, sidescroll.CONNECTOR)"""
     return {**PRE_BOSS, 1: PRE_D1} if connector else PRE_BOSS
+
+
+_FREE_PRE = False   # Nightmare-Türen gemischt (bossdoor.py): Vorräume sind Räume wie alle anderen, _PRE ist dann leer
 
 
 def _pre_units():
@@ -362,6 +366,8 @@ def _block_info(units, names):
         if any(sw[0] == un.orig for sw in getattr(data, "SWITCHES", ())):
             switches += 1
         for s in un.u["slots"]:
+            if s[3] == "boss":   # die Nightmare-Tür verbraucht oben einen umwandelbaren Ausgang (bossdoor.py)
+                conv[0] -= 1
             if s[3] in L.CONVERTIBLE and s[0] not in water and data.WIDTHS.get(s[0], 2) != 1:
                 conv["OULR".index(s[2])] += 1
     return locks, conv, spots, pegs, switches
@@ -374,6 +380,7 @@ def _barred(blocks):
     Farb-Dungeon: keine Schalterblöcke (in 304 steht ein Kristallschalter, den die Logik nicht als Schalter zählt).
     D7: keine Räume, in denen die Kugel falsch aussähe oder in tiefem Wasser oder Lava verschwinden könnte."""
     result = {0: set(), 7: set()}
+    pres = bossdoor.pre_units() if _FREE_PRE else ()   # Boss-Vorräume auch dann nicht nach D7
     for b, names in blocks.members.items():
         present = set(names)
         units = [blocks.units[n] for n in names]
@@ -383,7 +390,7 @@ def _barred(blocks):
             result[7].add(b)
         if any(isinstance(r, str) and r.startswith("PEGS") for un in units for e in un.u["inner"] for r in e[2:]):
             result[0].add(b)
-        if any(un.rooms & (NO_BALL_SPRITE | NO_BALL_WATER) for un in units):
+        if any(un.rooms & (NO_BALL_SPRITE | NO_BALL_WATER) or un.orig in pres for un in units):
             result[7].add(b)
     return result
 
@@ -672,12 +679,12 @@ def _merge(host, units, names, unit_pos, extra_links=()):
         fixed_locks += _locks(n, u)
     present = set(names)
 
-    out.WIDTHS, out.SPAN_EXTEND, out.ARRIVAL_SHIFT = {}, {}, {}
+    out.WIDTHS, out.SPAN_EXTEND, out.ARRIVAL_SHIFT, out.ARRIVAL_ROOM = {}, {}, {}, {}
     out.WATER_SLOTS, out.EXTRA_EXITS = [], []
     out.FIXED_LINKS, out.PORTALS = [], []
     out.REQUIRED_AREAS, out.EARLY_AREAS, out.SAME_FLOOR, out.SWITCHES = {}, [], [], []
     out.MOVE_ENTITIES, out.EXTRA_BLOCKS, out.NO_BOMB = {}, {}, set()
-    out.ARRIVAL_EXACT = set()
+    out.ARRIVAL_EXACT, out.PEG_LANES = set(), set()
     slot_ids = {s[0] for n in names for s in units[n].u["slots"]}
     rooms = {r for n in names for r in units[n].rooms}
     for s in srcs:
@@ -685,13 +692,14 @@ def _merge(host, units, names, unit_pos, extra_links=()):
         for k, v in getattr(d, "WIDTHS", {}).items():
             if k in slot_ids:
                 out.WIDTHS[k] = v
-        for attr in ("SPAN_EXTEND", "ARRIVAL_SHIFT"):
+        for attr in ("SPAN_EXTEND", "ARRIVAL_SHIFT", "ARRIVAL_ROOM"):
             for k, v in getattr(d, attr, {}).items():
                 if k in slot_ids:
                     getattr(out, attr)[k] = v
         out.WATER_SLOTS += [x for x in getattr(d, "WATER_SLOTS", ()) if x in slot_ids]
         out.NO_BOMB |= {x for x in getattr(d, "NO_BOMB", ()) if x in slot_ids}
         out.ARRIVAL_EXACT |= {x for x in getattr(d, "ARRIVAL_EXACT", ()) if x in slot_ids}
+        out.PEG_LANES |= {x for x in getattr(d, "PEG_LANES", ()) if x in slot_ids}
         out.EXTRA_EXITS += [x for x in getattr(d, "EXTRA_EXITS", ()) if x in slot_ids]
         for fl in d.FIXED_LINKS:
             if gname(s, fl[0][0]) in present:
@@ -713,6 +721,10 @@ def _merge(host, units, names, unit_pos, extra_links=()):
                 if room in rooms:
                     getattr(out, attr)[room] = v
     out.FIXED_LINKS += list(extra_links)   # "Gemischt": Treppen über Sektionen (_pair)
+    if hasattr(base, "BOSS_BACK"):   # Nightmare-Tür gemischt (bossdoor.py)
+        out.BOSS_BACK = base.BOSS_BACK
+    if hasattr(base, "BOSS_EXIT"):
+        out.BOSS_EXIT = base.BOSS_EXIT
     if host in _PRE:   # Nightmare-Tür: Vorraum (aus welchem Dungeon auch immer) -> Bossweg dieses Dungeons
         pre_units = _pre_units()
         pre = [n for n in names if n in pre_units]
@@ -793,16 +805,23 @@ def _groups(rnd):
     return {d: sorted(part) for part in (order[:3], order[3:6], order[6:]) for d in part}
 
 
-def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdowns=False, grouped=False):
+def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdowns=False, grouped=False,
+             bossdoors=False, instruments=False):
     """Erzeugt Layouts für alle Dungeons. Rückgabe: {Dungeon: DoorLayout}; jedes Layout trägt .full (FullPlan).
     sources/sideview: geänderte Dungeon-Daten und Seitenansicht-Zuordnung (Sidescroller Shuffle, doorshuffle/sidescroll.py);
     gelten nur während dieses Aufrufs. dropdowns: Löcher mischen (doorshuffle/dropdown.py). grouped: Räume nur innerhalb
-    zufälliger Gruppen tauschen (_groups)."""
-    global SOURCES, SIDEVIEW, _MIXED, _PRE
-    saved = SOURCES, SIDEVIEW, _MIXED, _PRE
+    zufälliger Gruppen tauschen (_groups). bossdoors: Nightmare-Türen mischen, instruments: auch die Instrumente-Räume
+    (doorshuffle/bossdoor.py)."""
+    global SOURCES, SIDEVIEW, _MIXED, _PRE, _FREE_PRE
+    saved = SOURCES, SIDEVIEW, _MIXED, _PRE, _FREE_PRE
     connector = dropdowns and mixed is not None
-    _PRE = pre_boss(connector)
-    SOURCES = _split_bossweg(sources or SOURCES, _PRE)   # Boss-Vorräume als eigene, wandernde Einheiten
+    _FREE_PRE = bossdoors
+    if bossdoors:
+        _PRE = {}
+        SOURCES = bossdoor.split_sources(sources or SOURCES, connector, instruments)
+    else:
+        _PRE = pre_boss(connector)
+        SOURCES = _split_bossweg(sources or SOURCES, _PRE)   # Boss-Vorräume als eigene, wandernde Einheiten
     if dropdowns:
         SOURCES = dropdown.split_sources(SOURCES, mixed is not None)
     if mixed is not None:
@@ -814,7 +833,7 @@ def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdow
     try:
         return _generate(rnd, attempts, dropdowns, grouped)
     finally:
-        SOURCES, SIDEVIEW, _MIXED, _PRE = saved
+        SOURCES, SIDEVIEW, _MIXED, _PRE, _FREE_PRE = saved
 
 
 def _generate(rnd, attempts, dropdowns=False, grouped=False):
@@ -856,7 +875,8 @@ def _generate(rnd, attempts, dropdowns=False, grouped=False):
                     data.BOSS_HOLES = True   # die Löcher im Bossraum führen bei jedem Boss in den Verbinder
                     if connector is not None:
                         data.SQ_AREAS.append(("D1_bossweg", "basement"))
-                lay = L.generate_data(rnd, data, d, attempts=60)
+                # Instrumente-Räume gemischt: öfter versuchen (der Teil hinter dem Boss schränkt ein), außer in D7, das ist langsam und nicht betroffen
+                lay = L.generate_data(rnd, data, d, attempts=130 if hasattr(data, "BOSS_EXIT") else 60)
                 lay.full = plan
                 layouts[d] = lay
         except L.DoorShuffleFailed:

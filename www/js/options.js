@@ -409,7 +409,7 @@ var options =
   "category": "Doors",
   "short_key": "J",
   "label": "Door shuffle",
-  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive.\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Grouped] Like full, but the dungeons are split into three random groups of three that only swap rooms with each other (including the color dungeon). Which dungeons belong together is up to you to find out.\n[Full] The rooms of all dungeons are spread across all dungeons, the entrance rooms are swapped with each other (not dungeon 7). Boss paths and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs.",
+  "description": "Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive. The door for the Nightmare Key can be at the top of any suitable room of its dungeon (not in dungeon 7).\n[None] Vanilla dungeons.\n[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).\n[Grouped] Like full, but the dungeons are split into three random groups of three that only swap rooms with each other. Which dungeons belong together is up to you to find out.\n[Full] The rooms of all dungeons are spread across all dungeons, including the entrance rooms and the old rooms before the bosses. The boss rooms and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs.",
   "aesthetic": false,
   "default": "none",
   "options": [
@@ -440,7 +440,7 @@ var options =
   "category": "Doors",
   "short_key": "z",
   "label": "Sidescrollers",
-  "description": "The staircases and the 2D sidescrolling sections below them. Only for door shuffle grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section (from any dungeon) to any other staircase of the same dungeon.\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
+  "description": "The staircases and the 2D sidescrolling sections below them. Only for door shuffle grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group).\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [
@@ -471,7 +471,7 @@ var options =
   "category": "Doors",
   "short_key": "U",
   "label": "Dropdowns",
-  "description": "Where the holes in the floor lead to. Only for door shuffle grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] Every single hole on dungeon 7 floor 2 leads to a random spot in a random room of the same dungeon (even if the room was moved to another dungeon). It is one way: there might be no way back, use Save & Quit in that case. The holes in the dungeon 1 boss room lead to the 2D section below it, no matter which boss is there; with mixed sidescrollers the ladder of that section leads to any other staircase instead of the room before the boss, and that room is swapped with the rooms before the bosses of the other dungeons (not dungeon 7). The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
+  "description": "Where the holes in the floor lead to. Only for door shuffle grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss; with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [
@@ -488,6 +488,33 @@ var options =
   ],
   "visible_if": [
    "doorshuffle",
+   "grouped",
+   "full"
+  ]
+ },
+ {
+  "key": "instrumentrooms",
+  "category": "Doors",
+  "short_key": "_",
+  "label": "Instrument rooms",
+  "description": "Where the rooms with the instruments are. Works with door shuffle basic, grouped and full.\n[Vanilla] The instrument is right behind the boss.\n[Mixed] The instrument room can be behind any suitable door of its dungeon, so you may find it without fighting the boss. The dungeon goes on behind the boss instead, sometimes only a bit, sometimes most of it, and the only way there is through the boss room. Taking the instrument still takes you out of the dungeon. Dungeon 7 always stays vanilla. In the color dungeon this moves the fairy's room.",
+  "aesthetic": false,
+  "default": "vanilla",
+  "options": [
+   {
+    "key": "vanilla",
+    "short": "",
+    "label": "Vanilla"
+   },
+   {
+    "key": "mixed",
+    "short": "m",
+    "label": "Mixed"
+   }
+  ],
+  "visible_if": [
+   "doorshuffle",
+   "basic",
    "grouped",
    "full"
   ]

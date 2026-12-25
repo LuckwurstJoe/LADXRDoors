@@ -174,6 +174,9 @@ WIDTHS = {'201.U1': 1, '201.U2': 3, '201.R1': 1, '201.R2': 4, '202.U1': 1, '202.
 WATER_SLOTS = []
 # Schmale Eingänge ganz am Bildschirmrand, daneben Mauer, Statue oder Kante: Link muss genau auf der Kachel ankommen. Eine halbe
 # Kachel weiter innen (sonst üblich, siehe patches/doorShuffle.py) rutscht er ins Hindernis oder fällt hinunter.
+# Breite Durchgänge mit einer Spur aus Schalterblöcken: Von unten kommt man nicht von einer Spur auf die andere. Führt so einer in
+# einen anderen davon, kommt Link wie bisher genau in der Mitte an, sonst wäre die Spur drüben vorgegeben (patches/doorShuffle.py)
+PEG_LANES = {"201.R2", "201.U2", "202.L2", "205.O2", "205.U2", "207.U2", "209.O2", "20A.R2", "20B.L2", "20B.O2", "20B.R", "20C.L"}
 ARRIVAL_EXACT = {"206.U3", "206.R3", "207.L3", "20A.O3", "219.U2", "21A.U1", "21D.O2", "21E.O1"}
 FIXED_LINKS = [   # Treppen und Löcher (Löcher nur hinunter)
     (('202', 'treppe'), ('211', 'treppe'), None, None),

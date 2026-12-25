@@ -289,7 +289,9 @@ class WorldSetup:
                 mixed = self.sidescroll if self.sidescroll.mode == "mixed" else None
                 self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed,
                                                                           dropdowns=settings.dropdowns == "mixed",
-                                                                          grouped=settings.doorshuffle == "grouped"))
+                                                                          grouped=settings.doorshuffle == "grouped",
+                                                                          bossdoors=True,
+                                                                          instruments=settings.instrumentrooms == "mixed"))
                 if mixed is not None:
                     mixed.pairs = doorshuffle.full.full_plan(self.door_layouts).sidescroll_pairs
                     mixed.connector = doorshuffle.full.full_plan(self.door_layouts).sidescroll_connector
@@ -300,7 +302,8 @@ class WorldSetup:
                     if sources is not None:
                         self.door_layouts[dungeon] = doorshuffle.layout.generate_data(rnd, sources[dungeon], dungeon)
                     else:
-                        self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon)
+                        self.door_layouts[dungeon] = doorshuffle.layout.generate(rnd, dungeon, bossdoors=True,
+                                                                                        instruments=settings.instrumentrooms == "mixed")
             for lay in self.door_layouts.values():
                 lay.sidescroll = self.sidescroll   # für das Spoiler-Log
 

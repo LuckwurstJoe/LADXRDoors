@@ -209,6 +209,8 @@ UNITS = {
 ENTRANCE = ("1D4", "a1")
 SWITCHES = [('1B0', 'a2'), ('1B1', 'a2'), ('1B3', 'a1'), ('1B6', 'a1'), ('1C0', 'a3'), ('1C8', 'a3')]   # (Raum, Bereich) mit Kristallschalter
 WIDTHS = {'1B2.R': 1, '1B3.U1': 5, '1B3.U2': 3, '1B3.L2': 1, '1B4.U': 3, '1B6.U2': 4, '1B8.R': 1, '1B9.O1': 5, '1B9.O2': 3, '1B9.U': 3, '1B9.L': 1, '1BB.O': 3, '1BB.U': 1, '1BE.O2': 4, '1BE.U1': 1, '1BE.U2': 1, '1BF.U2': 1, '1C1.O': 3, '1C1.U1': 1, '1C1.U2': 1, '1C1.R': 1, '1C2.L': 1, '1C3.O': 1, '1C5.U': 1, '1C6.O1': 1, '1C6.O2': 1, '1C6.U': 1, '1C7.O2': 1, '1C8.O1': 1, '1C8.O2': 1, '1C8.R2': 1, '1C9.U1': 3, '1C9.L2': 1, '1CC.O': 1, '1CD.O': 1, '1CF.O1': 3, '1CF.U1': 1, '1D1.U2': 1, '1D3.O1': 1, '1D7.O2': 1}
+# Größter Abstand zur Mitte bei der Ankunft in Pixeln (sonst nach der Breite, patches/doorShuffle.py): Hier ist eine Seite eine Kante
+ARRIVAL_ROOM = {"1B6.U1": 0, "1BE.O1": 0}
 WATER_SLOTS = []
 # Seitenansicht-Durchgänge (Treppen): (von, nach, hin, zurück)
 FIXED_LINKS = [

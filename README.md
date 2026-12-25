@@ -16,6 +16,10 @@ This branch shuffles how the rooms inside the dungeons are connected. Doors, sta
 * **Grouped**: Like Full, but the nine dungeons are split into three random groups of three that only swap rooms with each other. Finding out which dungeons belong together is up to you.
 * **Full**: The rooms of all nine dungeons (D1–D8 and the Color Dungeon) are mixed, so a room from D8 can turn up in D2. The entrance rooms are swapped with each other (except in D7), so the first room no longer tells you which dungeon you are in. Some rooms always stay in their own dungeon, such as the boss rooms, the D7 ball and pillar rooms, and the upper floors of D7 (3F and 4F). Miniboss rooms with a warp are only swapped with each other, so each of D1–D8 has exactly one. The miniboss itself stays in its dungeon unless *Miniboss shuffle* is on. Keys, map and compass always count for the dungeon you are in.
 
+In all modes, the door for the Nightmare Key can be at the top of any suitable room in the dungeon. The old room before the boss becomes a normal room. D7 stays as it is.
+
+With *Instrument rooms: Mixed* (all modes), the instrument is no longer right behind the boss. Its room can be behind any suitable door of its dungeon, so you may find it without fighting the boss. The dungeon goes on behind the boss instead, sometimes only a bit, sometimes most of it, and the only way there is through the boss room. If something you need is in there, you have to go back in. D7 stays as it is.
+
 ### What the door shuffle takes care of
 
 * **Solvable seeds.** Every layout is checked with the item logic before it is used. This includes keys, one-way passages, drops, switch states, miniboss portals and dungeon-specific puzzles such as the D7 pillars and ball.
@@ -34,6 +38,8 @@ These overworld options are not available together with door shuffle and are hid
 The branch comes with a door tracker that runs in the browser. It shows the rooms of every dungeon with their numbered exits, and lets you note which exit leads where while you play.
 
 In the web UI the tracker is available at `/tracker/`.
+
+If you play Basic with mixed instrument rooms, turn on *Mixed instrument rooms* in the tracker's menu (⋯). With Grouped and Full this is read from the ROM.
 
 To use the autotracker with Grouped or Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 

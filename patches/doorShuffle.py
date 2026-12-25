@@ -7,6 +7,7 @@ OBJ = {
     "door":  {"O": 0xF4, "U": 0xF5, "L": 0xF6, "R": 0xF7},
     "key":   {"O": 0xEC, "U": 0xED, "L": 0xEE, "R": 0xEF},
     "bomb":  {"O": 0x3F, "U": 0x40, "L": 0x41, "R": 0x42},  # einzelne Kachel
+    "nightmare": {"O": 0xF8},   # nur oben (doorshuffle/bossdoor.py)
 }
 
 
@@ -100,7 +101,7 @@ def _apply_doors(rom, lay):
                 _strip(re, side, lo, hi)
                 changed = True
                 continue
-            if kind in ("shutter", "opening", "dropin"):
+            if kind in ("shutter", "opening", "dropin", "boss"):
                 continue  # bleibt wie im Original
             if typ not in OBJ and typ != "oneway":
                 typ = "door"
@@ -174,6 +175,16 @@ def _table_entries(lay):
         _, s_src = lay.slot(src)
         _, s_dst = lay.slot(dst)
         _, _, center = span(s_dst, typ)
+        # Breiter Durchgang auf beiden Seiten: Link behält seinen Abstand zur Mitte, höchstens so weit, wie der schmalere breit ist
+        _, _, src_center = span(s_src, typ)
+        room = 0
+        if s_src[3] == s_dst[3] == "opening" and dst not in getattr(data, "ARRIVAL_SHIFT", {}) and dst not in getattr(data, "ARRIVAL_EXACT", ()):
+            widths = getattr(data, "WIDTHS", {})
+            room = min(widths.get(src, 2), widths.get(dst, 2)) * 8 - 8
+            low, high = (0x18, 0x78) if s_dst[2] in "LR" else (0x10, 0x90)   # wie unten: nicht direkt an den Bildschirmrand
+            room = max(0, min(room, center - low, high - center, getattr(data, "ARRIVAL_ROOM", {}).get(dst, 0xFF))) // 8
+            if {src, dst} <= getattr(data, "PEG_LANES", set()):
+                room = 0
         # ARRIVAL_SHIFT: Ankunftsstelle in Pixeln verschieben (z.B. D8 248 oben: sonst fällt Link in die Lava)
         center += getattr(data, "ARRIVAL_SHIFT", {}).get(dst, 0)
         # Nicht direkt an den Bildschirmrand setzen, sonst berührt Link sofort den nächsten Übergang
@@ -185,8 +196,9 @@ def _table_entries(lay):
             center = max(0x18, min(0x78, center))
         else:
             center = max(0x10, min(0x90, center))
-        flags = 1 if typ in ("key", "bomb") else 0
-        table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(lay.slot_room(src), lay.slot_room(src)) & 0xFF, EXIT_DIR[s_src[2]],
+        flags = 1 if typ in ("key", "bomb") else room << 4
+        direction = EXIT_DIR[s_src[2]] | (src_center // 8 << 2 if room else 0)
+        table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(lay.slot_room(src), lay.slot_room(src)) & 0xFF, direction,
                         lo, hi, lay.slot_grid_index(dst), center, flags])
     return table
 
@@ -291,6 +303,8 @@ def apply(rom, layouts):
 
     import doorshuffle.dropdown
     doorshuffle.dropdown.apply(rom, layouts)
+    import doorshuffle.bossdoor
+    doorshuffle.bossdoor.apply(rom, layouts)
 
     # Vermerk "Tür offen" im Raum-Status: ein Bit je Raumseite, gelesen nur von Schlüsseltüren, Bombenwänden und der Nightmare-Tür.
     # Das Original setzt es auch bei gewöhnlichen offenen Türen (schon beim Laden) und bei Gittertüren (samt Nachbarraum). Liegt mit

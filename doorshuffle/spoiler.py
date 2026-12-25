@@ -5,23 +5,27 @@ Raster-Spalte, Seite (oben, links, rechts, unten) und Position.
 """
 from roomEditor import RoomEditor
 from doorshuffle import layout as L
+from doorshuffle import bossdoor
 
 SIDE_NAME = {"O": "top", "U": "bottom", "L": "left", "R": "right"}
 TYPE_NAME = {"door": "door", "key": "key door", "bomb": "bombable wall", "oneway": "one-way",
              "shutter": "shutter", "opening": "opening", "drop": "drop",
-             "loop": "one-way exit"}
+             "loop": "one-way exit", "nightmare": "Nightmare Key door"}
 DUNGEON_NAME = {1: "D1", 2: "D2", 3: "D3", 4: "D4", 5: "D5", 6: "D6", 7: "D7", 8: "D8", 0: "Color Dungeon"}
 TABLE_BANK, TABLE_START = 0x37, 0x2000
 BOMB_TILES = {0x3F, 0x40, 0x41, 0x42, 0x47, 0x49, 0x4A}
 
 
 def slot_numbers(data):
-    """Slot-ID -> Nummer wie auf den Karten."""
+    """Slot-ID -> Nummer wie auf den Karten. Die Ausgänge gemischter Nightmare-Türen und dann die
+    der Instrumente-Räume (bossdoor.py) kommen dahinter."""
     entries = []
+    extra = {"%03X.%s" % x for i in bossdoor.INSTRUMENT.values() for x in (i[:2], i[3:5])}
     for uname, u in data.UNITS.items():
         for s in u["slots"]:
             gx, gy = u["pos"][0] + s[1][0], u["pos"][1] + s[1][1]
-            entries.append(((gy, gx, "OLRU".index(s[2]), s[4][0]), s[0]))
+            new = 1 if s[3] in ("nightmare", "boss") else 2 if s[0] in extra else 0
+            entries.append(((new, gy, gx, "OLRU".index(s[2]), s[4][0]), s[0]))
     return {sid: n for n, (_, sid) in enumerate(sorted(entries), 1)}
 
 
@@ -103,6 +107,8 @@ def read_from_rom(rom):
         if map_id == 0xFF:   # Farb-Dungeon: Raster liegt nicht in der Tabelle, aus den Daten nehmen
             pos = {u["pos"][0] + c[0] + (u["pos"][1] + c[1]) * 8: r
                    for u in data.UNITS.values() for c, r in u["cells"].items()}
+        if nr != 7 and bossdoor.in_rom(rom)[0]:
+            data = bossdoor.dungeon_data(nr, bossdoor.in_rom(rom)[1])
         result[nr] = _read_layout(rom, data, mine, pos)
     # Sidescroller Shuffle: aus den Treppen-Warps zurücklesen
     from doorshuffle import sidescroll
@@ -123,7 +129,7 @@ def _read_layout(rom, data, mine, pos):
         lay = L.DoorLayout(data)
         pairs = {}
         for _, room_lo, d, lo, hi, target, coord, flags in mine:
-            side = DIR[d]
+            side, flags = DIR[d & 3], flags & 1   # der Rest: Abstand zur Mitte (patches/doorShuffle.py)
             room = next((r for r in set(pos.values()) | {r for r, _ in slots} if r & 0xFF == room_lo and (r, side) in slots), None)
             dst_room = pos.get(target)
             if room is None or dst_room is None:

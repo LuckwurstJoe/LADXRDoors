@@ -20,6 +20,8 @@ In all modes, the door for the Nightmare Key can be at the top of any suitable r
 
 With *Instrument rooms: Mixed* (all modes), the instrument is no longer right behind the boss. Its room can be behind any suitable door of its dungeon, so you may find it without fighting the boss. The dungeon goes on behind the boss instead, sometimes only a bit, sometimes most of it, and the only way there is through the boss room. If something you need is in there, you have to go back in. D7 stays as it is.
 
+Two more options work with all modes. *Sidescrollers* swaps the 2D sections below the stairs (*Sections only*), or also the stairs themselves (*Mixed*), so any staircase can lead to any other staircase of the same dungeon. With *Dropdowns: Mixed*, the holes on D7 2F lead to random spots, and the holes in the D1 boss room lead to the 2D section below it with every boss. With both on *Mixed*, that section comes out at a random staircase of D1, so falling down there can be the way forward.
+
 ### What the door shuffle takes care of
 
 * **Solvable seeds.** Every layout is checked with the item logic before it is used. This includes keys, one-way passages, drops, switch states, miniboss portals and dungeon-specific puzzles such as the D7 pillars and ball.
@@ -39,7 +41,7 @@ The branch comes with a door tracker that runs in the browser. It shows the room
 
 In the web UI the tracker is available at `/tracker/`.
 
-If you play Basic with mixed instrument rooms, turn on *Mixed instrument rooms* in the tracker's menu (⋯). With Grouped and Full this is read from the ROM.
+If you play Basic with *Instrument rooms*, *Sidescrollers* or *Dropdowns*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
 
 To use the autotracker with Grouped or Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 

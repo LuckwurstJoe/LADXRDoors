@@ -99,6 +99,80 @@ def apply(rom, layouts):
         _open_instrument_rooms(rom, layouts)
 
 
+def keep_dungeon_music(rom, layouts):
+    """Instrumente-Räume gemischt: Nach dem Boss geht der Dungeon weiter, also auch seine Musik. Im Original läuft ab dem Herzcontainer
+    das kurze Stück für den Weg zum Instrument, auch in allen weiteren Räumen (wBossDefeated). D7 bleibt, wie es ist.
+    Erst nach patches/health.py und patches/heartPiece.py aufrufen."""
+    if not any(hasattr(lay.data, "BOSS_EXIT") for lay in layouts.values()):
+        return
+    from assembler import ASM
+    # Herzcontainer aufgehoben: nur in D7 vermerken, dass der Boss besiegt ist (a = $25)
+    rom.patch(0x03, 0x23B9, "EA6CD4", ASM("call $5AD0"))
+    # Fanfare vorbei: Dungeon-Musik statt MUSIC_AFTER_BOSS
+    rom.patch(0x03, 0x19EB, "3E18EA68D3", ASM("call $5ADB"), fill_nop=True)
+    code = ASM("""
+        ldh  a, [$FFF7]         ; hMapId
+        cp   $06
+        ret  nz
+        ld   a, $25
+        ld   [$D46C], a         ; wBossDefeated
+        ret
+    heartDone:
+        ldh  a, [$FFF7]
+        cp   $06
+        ld   a, $18             ; MUSIC_AFTER_BOSS
+        jr   z, play
+        ldh  a, [$FFB0]         ; hDefaultMusicTrack
+    play:
+        ld   [$D368], a         ; wMusicTrackToPlay
+        ret
+    """, 0x5AD0)
+    rom.patch(0x03, 0x1AD0, "00" * (len(code) // 2), code)   # frei seit patches/heartPiece.py
+    # Raumwechsel im Dungeon (02:7AE9, war "ld a, [wIsIndoor] / and a"): Läuft noch die Musik vom Bosskampf oder gar keine (Herz liegen
+    # gelassen, Farb-Dungeon ohne Herz), kommt die Dungeon-Musik zurück. Ergebnis wie vorher: Z = draußen
+    rom.patch(0x02, 0x3AE9, "FAA5DBA7", ASM("call $7D80\nnop"))
+    code = ASM("""
+        ld   a, [$DBA5]         ; wIsIndoor
+        and  a
+        ret  z
+        ldh  a, [$FFF7]         ; hMapId: nur Dungeons, D7 nicht
+        inc  a
+        cp   $09
+        jr   nc, done
+        cp   $07
+        jr   z, done
+        ldh  a, [$FFB0]         ; hDefaultMusicTrack
+        ld   e, a
+        cp   $18                ; mit zufälliger Musik kann eins dieser Stücke zum Dungeon gehören
+        jr   z, done
+        cp   $19
+        jr   z, done
+        cp   $5E
+        jr   z, done
+        ld   a, [$D369]         ; wActiveMusicIndex
+        and  a                  ; Stille
+        jr   z, play
+        ld   hl, $D3CE          ; wActiveMusicTable: Die Nummern zählen je Bank anders, die drei Stücke liegen in Bank $1E (dann 0)
+        bit  0, [hl]
+        jr   nz, done
+        cp   $08                ; MUSIC_AFTER_BOSS ($18)
+        jr   z, play
+        cp   $09                ; MUSIC_BOSS ($19)
+        jr   z, play
+        cp   $3E                ; MUSIC_BOSS_DEFEAT ($5E)
+        jr   nz, done
+    play:
+        ld   a, e
+        ld   [$D368], a         ; wMusicTrackToPlay
+        ldh  [$FFBD], a         ; hDefaultMusicTrackAlt
+        ldh  [$FFBF], a         ; hNextDefaultMusicTrack
+    done:
+        or   $01
+        ret
+    """, 0x7D80)
+    rom.patch(0x02, 0x3D80, "00" * (len(code) // 2), code)
+
+
 def _open_instrument_rooms(rom, layouts):
     """Die Gittertür des Instrumente-Raums geht im Original erst auf, wenn man das Instrument nimmt. Damit man nicht im Raum festsitzt
     und den Dungeon verlassen muss, nur weil man hineingeschaut hat, ist es hier eine offene Tür."""

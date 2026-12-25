@@ -30,8 +30,8 @@ from types import SimpleNamespace
 from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 
 MODULES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}
-# Option "sidescrollers" (nur bei Full): Vanilla = alles wie im Original, Sections ("dungeon") = Treppenpaare bleiben, nur
-# die Sektionen darunter tauschen im eigenen Dungeon, Mixed = Treppen und Sektionen frei über alle Dungeons
+# Option "sidescrollers": Vanilla = alles wie im Original, Sections ("dungeon") = Treppenpaare bleiben, nur
+# die Sektionen darunter tauschen im eigenen Dungeon, Mixed = Treppen und Sektionen frei über alle Dungeons (bei Basic: im eigenen Dungeon, basic.py)
 MODES = ("vanilla", "dungeon", "mixed")
 # Merker in der ROM ($37:7FFF) für den Tracker: nur die Stufe, keine Verbindungen. 0 (ältere ROM) = Mixed
 ROM_FLAG = 0x3FFF
@@ -200,8 +200,8 @@ class SidescrollPlan:
 
 def shuffle(rnd, mode):
     """Stufe 1 ("dungeon"): Sektionen innerhalb ihres Dungeons mischen.
-    Stufe 2+3 ("mixed", nur mit Door Shuffle Full): Treppen und Sektionen wandern getrennt, die Paare entstehen erst
-    in full.generate (_pair). Hier wird dafür nichts gewürfelt."""
+    Stufe 2+3 ("mixed"): Treppen und Sektionen wandern getrennt, die Paare entstehen erst in full.generate (_pair), bei Basic
+    in basic.generate. Hier wird dafür nichts gewürfelt."""
     assert mode in MODES, mode
     if mode != "dungeon":   # Vanilla: jede Sektion auf ihrem Platz, ebenfalls ohne Zufallszahl
         return SidescrollPlan(mode, {d: [(sec, sec) for sec in secs] for d, secs in SECTIONS.items()})
@@ -285,14 +285,18 @@ def _write(rom, room, warp):
     table[index] = raw
 
 
-def from_rom(rom):
-    """Plan aus den Warps einer fertigen ROM (Basic) zurücklesen; None, wenn nichts gemischt ist."""
-    by_left = {sec.left: sec for secs in SECTIONS.values() for sec in secs}
-    placement = {}
-    try:
-        for d, secs in SECTIONS.items():
-            placement[d] = [(slot, by_left[_warp(rom, slot.stair_room("L"))[1]]) for slot in secs]
-    except (AssertionError, KeyError):
-        return None   # z.B. "Full": Räume liegen auf anderen Plätzen
-    plan = SidescrollPlan("dungeon", placement)
-    return plan if plan.moved() else None
+def from_rom(rom, mode, with_connector=False):
+    """Plan aus den Warps einer fertigen ROM (Basic) zurücklesen. mode: aus ROM_FLAG"""
+    if mode == "vanilla":
+        return shuffle(None, mode)
+    stairs = {sec.stair_room(end): (sec, end) for secs in SECTIONS.values() for sec in secs for end in "LR"}
+    if mode == "dungeon":
+        by_left = {sec.left: sec for secs in SECTIONS.values() for sec in secs}
+        return SidescrollPlan(mode, {d: [(slot, by_left[_warp(rom, slot.stair_room("L"))[1]]) for slot in secs] for d, secs in SECTIONS.items()})
+    plan = shuffle(None, mode)
+    if with_connector:
+        plan.with_connector = True
+        stairs[0x10B] = (CONNECTOR, "R")
+        plan.connector = stairs[_warp(rom, CONNECTOR.right)[1]]
+    plan.pairs = [(d, stairs[_warp(rom, sec.left)[1]], stairs[_warp(rom, sec.right)[1]], sec) for d, secs in SECTIONS.items() for sec in secs]
+    return plan

@@ -96,6 +96,8 @@ def read_from_rom(rom):
     if not entries:
         return {}
     result = {}
+    from doorshuffle import basic
+    plan, sources = basic.from_rom(rom, bossdoor.in_rom(rom)[1]) or (None, None)   # Basic mit Sidescrollers oder Dropdowns
     for nr, data in L.DATA.items():
         map_id = getattr(data, "MAP_ID", data.DUNGEON)
         mine = [e for e in entries if e[0] == map_id]
@@ -107,12 +109,11 @@ def read_from_rom(rom):
         if map_id == 0xFF:   # Farb-Dungeon: Raster liegt nicht in der Tabelle, aus den Daten nehmen
             pos = {u["pos"][0] + c[0] + (u["pos"][1] + c[1]) * 8: r
                    for u in data.UNITS.values() for c, r in u["cells"].items()}
-        if nr != 7 and bossdoor.in_rom(rom)[0]:
+        if sources is not None:
+            data = sources[nr]
+        elif nr != 7 and bossdoor.in_rom(rom)[0]:
             data = bossdoor.dungeon_data(nr, bossdoor.in_rom(rom)[1])
         result[nr] = _read_layout(rom, data, mine, pos)
-    # Sidescroller Shuffle: aus den Treppen-Warps zurücklesen
-    from doorshuffle import sidescroll
-    plan = sidescroll.from_rom(rom)
     for lay in result.values():
         lay.sidescroll = plan
     return result

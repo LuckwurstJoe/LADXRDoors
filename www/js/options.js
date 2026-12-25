@@ -445,7 +445,7 @@ var options =
   "category": "Doors",
   "short_key": "z",
   "label": "Sidescrollers",
-  "description": "The staircases and the 2D sidescrolling sections below them. Only for door shuffle grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group).\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
+  "description": "The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon).\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [
@@ -467,6 +467,7 @@ var options =
   ],
   "visible_if": [
    "doorshuffle",
+   "basic",
    "grouped",
    "full"
   ],
@@ -481,7 +482,7 @@ var options =
   "category": "Doors",
   "short_key": "U",
   "label": "Dropdowns",
-  "description": "Where the holes in the floor lead to. Only for door shuffle grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss; with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
+  "description": "Where the holes in the floor lead to. Works with door shuffle basic, grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss; with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [
@@ -498,6 +499,7 @@ var options =
   ],
   "visible_if": [
    "doorshuffle",
+   "basic",
    "grouped",
    "full"
   ],

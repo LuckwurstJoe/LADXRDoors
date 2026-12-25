@@ -209,17 +209,17 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
 [Full] The rooms of all dungeons are spread across all dungeons, including the entrance rooms and the old rooms before the bosses. The boss rooms and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
             Setting('sidescrollers', 'Doors', 'z', 'Sidescrollers', options=[('vanilla', '', 'Vanilla'), ('dungeon', '1', 'Sections only'), ('mixed', '2', 'Mixed')], default='vanilla',
                 old_short={'v': 'vanilla', 's': 'dungeon', 'm': 'mixed'},
-                description="""The staircases and the 2D sidescrolling sections below them. Only for door shuffle grouped and full.
-[Vanilla] Staircases and sections are connected as in the original game. The rooms on both ends move to another dungeon together.
+                description="""The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.
+[Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.
 [Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.
-[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group).
+[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon).
 Sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.""",
-                visible_if=['doorshuffle', "grouped", "full"]),
+                visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('dropdowns', 'Doors', 'U', 'Dropdowns', options=[('vanilla', '', 'Vanilla'), ('mixed', '1', 'Mixed')], default='vanilla', old_short={'m': 'mixed'},
-                description="""Where the holes in the floor lead to. Only for door shuffle grouped and full.
+                description="""Where the holes in the floor lead to. Works with door shuffle basic, grouped and full.
 [Vanilla] All holes of a room lead to the room below them.
 [Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss; with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.""",
-                visible_if=['doorshuffle', "grouped", "full"]),
+                visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('instrumentrooms', 'Doors', '_', 'Instrument rooms', options=[('vanilla', '', 'Vanilla'), ('mixed', '1', 'Mixed')], default='vanilla', old_short={'m': 'mixed'},
                 description="""Where the rooms with the instruments are. Works with door shuffle basic, grouped and full.
 [Vanilla] The instrument is right behind the boss.

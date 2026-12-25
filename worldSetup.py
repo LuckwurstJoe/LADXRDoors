@@ -275,6 +275,12 @@ class WorldSetup:
 
         if settings.doorshuffle != "none":
             import doorshuffle.layout
+            if settings.doorshuffle == "basic" and (settings.sidescrollers != "vanilla" or settings.dropdowns == "mixed"):
+                import doorshuffle.sidescroll
+                import doorshuffle.basic
+                self.sidescroll = doorshuffle.sidescroll.shuffle(rnd, settings.sidescrollers)
+                self.door_layouts.update(doorshuffle.basic.generate(rnd, self.sidescroll, settings.dropdowns == "mixed",
+                                                                    settings.instrumentrooms == "mixed"))
             sources = sideview = None
             if settings.doorshuffle in ("grouped", "full"):
                 # Sidescroller Shuffle: 2D-Sektionen unter den Treppen neu verteilen (vor den Layouts, sie hängen daran)

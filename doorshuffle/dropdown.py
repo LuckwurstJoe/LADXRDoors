@@ -1,4 +1,4 @@
-"""Löcher mischen (Option "dropdowns", nur bei Door Shuffle "Full").
+"""Löcher mischen (Option "dropdowns").
 
 Im Original führen alle Löcher eines Raums in denselben Raum darunter, an dieselbe Stelle. Hier bekommt jedes Loch ein
 eigenes Ziel: einen Landespot in einem zufälligen Raum desselben Dungeons, auch in Räumen, die aus anderen Dungeons
@@ -374,6 +374,25 @@ def apply(rom, layouts):
     rom.patch(0x02, 0x1136, "FA01D4FE022008", ASM("ld a, $22\nrst 8\njp $515F"), fill_nop=True)
     # Raum 213: Löcher einer Gruppe hängen sichtbar zusammen (FlyingTileHole). Diese Stelle nutzt nur der Plattenraum 213.
     rom.patch(0x04, 0x1615, "1103563E1D180C", ASM("ld a, $24\nrst 8\njp $562A"), fill_nop=True)
+
+
+def in_rom(rom):
+    return rom.banks[0x02][0x1136] != 0xFA
+
+
+def from_rom(rom):
+    """Löcher von D7 aus der Loch-Tabelle einer fertigen Basic-ROM zurücklesen (Liste von Hole)"""
+    bank, i, table = rom.banks[TABLE_BANK], TABLE_START, {}
+    while bank[i] != 0x80:
+        if bank[i] == 6:
+            table[0x200 | bank[i + 1], bank[i + 2]] = tuple(bank[i + 3:i + 6])
+        i += 6
+    spots = {(room & 0xFF,) + pixel(x, y): (un, area, room, x, y) for (src, un), spots in SPOTS.items() if src == 7 for area, room, x, y in spots}
+    holes = [Hole(un, *h) for un in sorted(HOLES) for h in HOLES[un]]
+    for hole in holes:
+        x, y = hole.tiles[0] if hole.tiles else (0xF, 0xF)
+        hole.target = spots[table[hole.room, y << 4 | x]]
+    return holes
 
 
 def lines(nr, lay, dungeon_name):

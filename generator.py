@@ -314,6 +314,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.chest.setMultiChest(rom, world_setup.multichest)
     if settings.overworld not in {"dungeondive", "dungeonchain", "random", "alttp"}:
         patches.entrances.changeEntrances(rom, world_setup.entrance_mapping)
+    elif settings.overworld == "dungeondive" and settings.dungeonshuffle:
+        patches.entrances.changeDiveEntrances(rom, world_setup.entrance_mapping)
     for spot in item_list:
         if spot.item and spot.item.startswith("*"):
             spot.item = spot.item[1:]

@@ -419,6 +419,8 @@ Turns all the phone booths into extra shops, and lowers the prices, and allows b
         if self.itempool == "pain":
             req("heartpiece", True, "Path of pain removes heart pieces")
         if self.overworld == "dungeondive":
+            req("entranceshuffle", "none", "Dungeon dive has no caves and houses to shuffle, only dungeon shuffle works")
+            req("randomstartlocation", False, "Dungeon dive does not work with random start location")
             dis("owlstatues", "overworld", "", "Dungeon dive does not work with owl statues in overworld")
             dis("owlstatues", "both", "dungeon", "Dungeon dive does not work with owl statues in overworld")
             if (self.itempool == "pain") & (self.owlstatues == ""):

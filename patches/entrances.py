@@ -50,6 +50,55 @@ def changeEntrances(rom, mapping):
         re.store(rom)
 
 
+# Dungeon dive: the room of its small overworld that has the entrance of each dungeon (patches/overworld/dive)
+DIVE_ROOMS = {"d1": 0xA1, "d2": 0x91, "d3": 0x93, "d4": 0x81, "d5": 0x83, "d6": 0x73, "d7": 0x62, "d8": 0x71, "d0": 0xA3}
+
+
+def _diveWarp(rom, room):
+    """The dungeon entrance in this room (None if there is not exactly one)"""
+    targets = {worldSetup.ENTRANCE_INFO[key].target for key in DIVE_ROOMS}
+    warps = [(re, idx) for re in [RoomEditor(rom, room)] for idx, obj in enumerate(re.objects)
+             if isinstance(obj, ObjectWarp) and obj.room in targets]
+    return warps[0] if len(warps) == 1 else None
+
+
+def changeDiveEntrances(rom, mapping):
+    """Dungeon shuffle for dungeon dive (after createDungeonOnlyOverworld): same as changeEntrances, but with its own overworld"""
+    into, out = {}, {}
+    for key, room in DIVE_ROOMS.items():
+        re, idx = _diveWarp(rom, room)
+        into[key] = re.objects[idx].copy()
+        info = worldSetup.ENTRANCE_INFO[key]
+        assert into[key].room == info.target, "%s != %03x" % (key, into[key].room)
+        out[key] = next(warp for warp in RoomEditor(rom, info.target).getWarps() if warp.room == room).copy()
+    for key, room in DIVE_ROOMS.items():
+        inside = mapping[key].partition(":")[0]
+        re, idx = _diveWarp(rom, room)
+        re.objects[idx] = into[inside].copy()
+        re.store(rom)
+        # The way back: from the entrance room and from the instrument room
+        info = worldSetup.ENTRANCE_INFO[inside]
+        for source in (info.target, info.instrument_room):
+            re = RoomEditor(rom, source)
+            for idx, obj in enumerate(re.objects):
+                if isinstance(obj, ObjectWarp) and obj.room == DIVE_ROOMS[inside]:
+                    re.objects[idx] = out[key].copy()
+            re.store(rom)
+
+
+def readDiveEntrances(rom):
+    result = {}
+    by_target = {worldSetup.ENTRANCE_INFO[key].target: key for key in DIVE_ROOMS}
+    for key, room in DIVE_ROOMS.items():
+        warp = _diveWarp(rom, room)
+        if warp is None:
+            return None   # not the dungeon dive overworld
+        inside = by_target[warp[0].objects[warp[1]].room]
+        result[key] = f"{inside}:inside"
+        result[f"{inside}:inside"] = key
+    return result
+
+
 def readEntrances(rom):
     result = {}
     for key, info in worldSetup.ENTRANCE_INFO.items():

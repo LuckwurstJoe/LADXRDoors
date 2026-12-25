@@ -420,20 +420,25 @@ var options =
    },
    {
     "key": "basic",
-    "short": "b",
+    "short": "1",
     "label": "Basic"
    },
    {
     "key": "grouped",
-    "short": "g",
+    "short": "2",
     "label": "Grouped"
    },
    {
     "key": "full",
-    "short": "f",
+    "short": "3",
     "label": "Full"
    }
-  ]
+  ],
+  "old_short": {
+   "b": "basic",
+   "g": "grouped",
+   "f": "full"
+  }
  },
  {
   "key": "sidescrollers",
@@ -446,17 +451,17 @@ var options =
   "options": [
    {
     "key": "vanilla",
-    "short": "v",
+    "short": "",
     "label": "Vanilla"
    },
    {
     "key": "dungeon",
-    "short": "s",
+    "short": "1",
     "label": "Sections only"
    },
    {
     "key": "mixed",
-    "short": "m",
+    "short": "2",
     "label": "Mixed"
    }
   ],
@@ -464,7 +469,12 @@ var options =
    "doorshuffle",
    "grouped",
    "full"
-  ]
+  ],
+  "old_short": {
+   "v": "vanilla",
+   "s": "dungeon",
+   "m": "mixed"
+  }
  },
  {
   "key": "dropdowns",
@@ -482,7 +492,7 @@ var options =
    },
    {
     "key": "mixed",
-    "short": "m",
+    "short": "1",
     "label": "Mixed"
    }
   ],
@@ -490,7 +500,10 @@ var options =
    "doorshuffle",
    "grouped",
    "full"
-  ]
+  ],
+  "old_short": {
+   "m": "mixed"
+  }
  },
  {
   "key": "instrumentrooms",
@@ -508,7 +521,7 @@ var options =
    },
    {
     "key": "mixed",
-    "short": "m",
+    "short": "1",
     "label": "Mixed"
    }
   ],
@@ -517,7 +530,10 @@ var options =
    "basic",
    "grouped",
    "full"
-  ]
+  ],
+  "old_short": {
+   "m": "mixed"
+  }
  },
  {
   "key": "boss",
@@ -869,15 +885,19 @@ var options =
    },
    {
     "key": "improved",
-    "short": "i",
+    "short": "1",
     "label": "Improved"
    },
    {
     "key": "improvedadditional",
-    "short": "a",
+    "short": "2",
     "label": "Improved Additional"
    }
-  ]
+  ],
+  "old_short": {
+   "i": "improved",
+   "a": "improvedadditional"
+  }
  },
  {
   "key": "evilshop",

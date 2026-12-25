@@ -193,7 +193,7 @@ function updateMysteryOptions(msss)
                     ID(s.key).value = sv;
                 } else {
                     for(var o of s.options) {
-                        if (o.short == so) {
+                        if (o.short == so || (s.old_short && s.old_short[so] == o.key)) {   // old_short: older links
                             ID(`${s.key}_${o.key}`).value = sv;
                         }
                     }

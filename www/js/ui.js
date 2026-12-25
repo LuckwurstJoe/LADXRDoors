@@ -200,12 +200,18 @@ function loadShortSettingsString(sss)
             if (typeof(s.default) == 'boolean') {
                 if (e) e.value = true;
             } else if (s.options) {
+                var found = false;
                 for(var o of s.options) {
                     if ((o.key != s.default || o.short) && sss.substr(idx).startsWith(o.short)) {   // Standard mit Kürzel: alte Strings
                         if (e) e.value = o.key;
                         idx += o.short.length;
+                        found = true;
                         break;
                     }
+                }
+                if (!found && s.old_short && s.old_short[sss[idx]]) {   // letters of older short strings (settings.py, old_short)
+                    if (e) e.value = s.old_short[sss[idx]];
+                    idx += 1;
                 }
             } else {
                 var end = sss.indexOf(">", idx);

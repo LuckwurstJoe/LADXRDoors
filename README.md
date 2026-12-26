@@ -41,7 +41,7 @@ The branch comes with a door tracker that runs in the browser. It shows the room
 
 In the web UI the tracker is available at `/tracker/`.
 
-If you play Basic with *Instrument rooms*, *Sidescrollers* or *Dropdowns*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
+If you play Basic with *Sidescrollers* or *Dropdowns*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
 
 To use the autotracker with Grouped or Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 

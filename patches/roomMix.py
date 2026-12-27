@@ -206,7 +206,8 @@ PALETTE_UNKNOWN_E = 0xDDD5
 BOSS_SIDEVIEW = (0x1EF, 0x1FF, 0x2E8, 0x2F8)
 PALETTE_TABLE = 0x123A  # Bank $21: Karte, Raum, Richtung, Palette ($2D Einträge, siehe _fix_room_palettes)
 PALETTE_KEEP = 5        # so viele davon bleiben, dahinter liegt die Liste der Räume mit eigenen Sprite-Farben
-PALETTE_DIRTY = 0xDD8E  # 1 = Palette 0/7 sind gerade die eines Farb-Dungeon-Raums
+PALETTE_DIRTY = 0xDD96  # 1 = Palette 0/7 sind gerade die eines Farb-Dungeon-Raums
+PALETTE_LATER = 0xDD97  # 1 = die Sprite-Paletten kommen in der nächsten Bildpause dran (_patch_palette_copy)
 
 
 def _attributes_addr(rom, map_nr):
@@ -476,8 +477,9 @@ def _patch_color_palettes(rom):
         call CopyPalette
         call CopyPalette
     .show:
-        ld   a, $03          ; wPaletteDataFlags: alles neu anzeigen
+        ld   a, $01          ; wPaletteDataFlags: Hintergrund jetzt anzeigen, die Sprite-Paletten eine Bildpause später
         ld   [$DDD1], a
+        ld   [$%04X], a
         ret
 
     RestoreHost:             ; Palette 0 und 7 des Dungeons
@@ -577,7 +579,7 @@ def _patch_color_palettes(rom):
         ldh  [$FF70], a
         jp   Overlay
     """ % (", ".join("$%02X" % b for b in data), PALETTE_DIRTY, PALETTE_DIRTY, PALETTE_DIRTY,
-           0x4000 + PALETTE_TABLE + PALETTE_KEEP * 4, bank[0x0136] | bank[0x0137] << 8,
+           0x4000 + PALETTE_TABLE + PALETTE_KEEP * 4, bank[0x0136] | bank[0x0137] << 8, PALETTE_LATER,
            bank[0x0136] | bank[0x0137] << 8, base & 0xFF, base >> 8, (base + 22 - 8) & 0xFF, base >> 8, PALETTE_UNKNOWN_E)
     code = bytes.fromhex(ASM(source, base, labels).decode("ascii"))
     assert PALETTE_CODE + len(code) <= 0x4000
@@ -587,6 +589,30 @@ def _patch_color_palettes(rom):
     rom.patch(0x21, 0x0222, "F0F6FEAA", ASM("call $%04X\nnop" % labels["RELOADHOOK"]))
     rom.patch(0x21, 0x1366, "F0F7FE0A", ASM("call $%04X\nnop" % labels["EFFECTSTART"]))
     rom.patch(0x21, 0x13B2, "AFE070C9", ASM("jp $%04X\nnop" % labels["EFFECTEND"]))
+
+
+def _patch_palette_copy(rom):
+    """Kopieren der Paletten in der Bildpause (21:4000): Hintergrund und Sprites zusammen dauern zu lange. Die Sprite-Paletten kämen erst dran,
+    wenn das Bild schon gezeichnet wird. Dann gehen je nach Timing Farben verloren, z.B. bei den Minibossen des Farb-Dungeons (bis man das
+    Menü öffnet). Darum merkt sich SpritePalettes die Sprites in PALETTE_LATER vor, und sie folgen, sobald sonst nichts ansteht."""
+    bank = rom.banks[0x21]
+    code = bytes.fromhex(ASM("""
+        ld   a, [$DDD1]      ; wPaletteDataFlags
+        and  a
+        ret  nz
+        ld   a, [$%04X]
+        and  a
+        ret  z
+        xor  a
+        ld   [$%04X], a
+        ld   a, $02          ; Sprite-Paletten
+        ld   [$DDD1], a
+        ret
+    """ % (PALETTE_LATER, PALETTE_LATER)).decode("ascii"))
+    assert len(code) == PALETTE_COPY_SIZE
+    start = PALETTE_TABLE + 0x2D * 4 - len(code)   # Ende der alten Tabelle, siehe _fix_room_palettes
+    bank[start:start + len(code)] = code
+    rom.patch(0x21, 0x0000, "FAD1DDA7C8", ASM("call $%04X\nand a\nret z" % (0x4000 + start)))
 
 
 def _patch_color_status(rom):
@@ -761,6 +787,7 @@ SPRITE_PALETTES = {0x81: 0x0A, 0x5C: 0x10, 0x5D: 0x0E, 0xA7: 0x13}
 # Boss und Minibosse des Farb-Dungeons: Im Original gehört die Farbe zum Raum (36:6D27) statt zum Gegner. Sind sie gemischt, waren
 # sie woanders falsch (Avalaunch, der Stein-Hinox, lila statt oliv) und wer in ihren Räumen steht, bekam ihre Farbe.
 # Gegner -> (Adresse in Bank $36, Länge: 8 = nur Palette 7, 16 = Palette 6 und 7)
+PALETTE_COPY_SIZE = 20   # Code am Ende der Tabelle (_patch_palette_copy)
 COLOR_SPRITE_PALETTES = {0xF4: (0x2CE1, 8), 0xF8: (0x2CE9, 8), 0xF9: (0x2D01, 16)}
 
 
@@ -772,8 +799,8 @@ def _fix_room_palettes(rom):
     Raum (SpritePalettes in _patch_color_palettes)."""
     from roomEditor import RoomEditor
     bank = rom.banks[0x21]
-    size = 0x2D * 4
-    entries = [bytes(bank[PALETTE_TABLE + n:PALETTE_TABLE + n + 4]) for n in range(0, size, 4)]
+    size = 0x2D * 4 - PALETTE_COPY_SIZE
+    entries = [bytes(bank[PALETTE_TABLE + n:PALETTE_TABLE + n + 4]) for n in range(0, 0x2D * 4, 4)]
     # bleiben: Seitenansichten (D4 vor dem Boss, D7 Turm) und der Südliche Schrein
     keep = [e for e in entries if 8 <= e[0] < 0xFE or (e[0], e[1]) in ((3, 0xEF), (6, 0xF8))]
     assert len(keep) == PALETTE_KEEP, "Paletten-Tabelle 21:523A unerwartet"
@@ -803,6 +830,7 @@ def _fix_room_palettes(rom):
     assert len(data) <= size, "zu viele Räume mit eigenen Sprite-Farben"
     bank[PALETTE_TABLE:PALETTE_TABLE + size] = data.ljust(size, b"\xFE")
     rom.patch(0x21, 0x118B, "062D", "06%02X" % PALETTE_KEEP)
+    _patch_palette_copy(rom)
 
 
 def _patch_ball(rom, plan):

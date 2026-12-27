@@ -2,6 +2,18 @@ import copy
 from rom import ROM
 from pointerTable import PointerTable
 from assembler import ASM
+from entranceInfo import ENTRANCE_INFO
+
+
+def _roomsReadByTrackers(base, count):
+    """
+        The Magpie autotracker reads the entrances, bosses and minibosses from the rom, with a LADXR version that does not know
+        RoomOverflow. It fails if one of these rooms is in an overflow bank, so they are stored first, in their home bank.
+    """
+    from patches.enemies import BOSS_ROOMS, MINIBOSS_ROOMS
+    rooms = {info.target for info in ENTRANCE_INFO.values()} | {info.room for info in ENTRANCE_INFO.values()}
+    rooms |= {info.alt_room for info in ENTRANCE_INFO.values()} | set(BOSS_ROOMS) | set(MINIBOSS_ROOMS.values())
+    return {room - base for room in rooms if isinstance(room, int) and base <= room < base + count}
 
 
 class Texts(PointerTable):
@@ -307,6 +319,7 @@ class RoomsIndoorA(RoomsTable):
             "pointers_bank": 0x0A,
             "data_bank": 0x0A,
             "overflow": overflow,
+            "home_first": _roomsReadByTrackers(0x100, 0x100),
             "alt_pointers": {
                 "Alt1F5": (0x00, 0x31A1),
             }
@@ -323,6 +336,7 @@ class RoomsIndoorB(RoomsTable):
             "pointers_bank": 0x0B,
             "data_bank": 0x0B,
             "overflow": overflow,
+            "home_first": _roomsReadByTrackers(0x200, 0x0FF),
         })
 
 
@@ -334,6 +348,7 @@ class RoomsColorDungeon(RoomsTable):
             "pointers_bank": 0x0A,
             "data_bank": 0x0A,
             "overflow": overflow,
+            "home_first": _roomsReadByTrackers(0x300, 0x016),
             "expand_to_end_of_bank": True
         })
 

@@ -848,16 +848,22 @@ class FullPlan:
 
     def assign_slots(self):
         """Räume, die in ihrer Raumgruppe bleiben, behalten ihre Nummer. Wer die Gruppe wechselt, bekommt den
-        Platz eines Raums, der die neue Gruppe verlässt."""
+        Platz eines Raums, der die neue Gruppe verlässt. Minibossräume bekommen den Platz eines Minibossraums: Der Magpie-Autotracker
+        liest dort den Miniboss aus der ROM und bricht ab, wenn der Raum keine Gegner hat."""
+        from patches.enemies import MINIBOSS_ROOMS
+        mini = set(MINIBOSS_ROOMS.values())
         host = self.host_of_room()
         self.slots = {r: r for r in host}
         rooms = [ENTRANCE_ROOM[d] for d in LOBBIES]
         self.lobbies = {host[r]: r for r in rooms}   # Dungeon -> sein Eingangsraum (Original-Nummer)
         self.slots.update((r, ENTRANCE_ROOM[d]) for d, r in self.lobbies.items())
         for group in (1, 2, 3):
-            coming = sorted(r for r, d in host.items() if group_of(d) == group and r >> 8 != group and r not in rooms)
-            leaving = sorted(r for r, d in host.items() if group_of(d) != group and r >> 8 == group and r not in rooms)
+            def order(r):
+                return r not in mini, r
+            coming = sorted((r for r, d in host.items() if group_of(d) == group and r >> 8 != group and r not in rooms), key=order)
+            leaving = sorted((r for r, d in host.items() if group_of(d) != group and r >> 8 == group and r not in rooms), key=order)
             assert len(coming) == len(leaving), "Raumgruppen gehen nicht auf"
+            assert all((a in mini) == (b in mini) for a, b in zip(coming, leaving)), "Minibossräume gehen nicht auf"
             self.slots.update(zip(coming, leaving))
 
 

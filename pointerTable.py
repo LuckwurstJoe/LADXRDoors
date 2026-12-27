@@ -121,7 +121,10 @@ class PointerTable:
             rom.banks[ptr_bank][ptr_addr] = pointer & 0xFF
             rom.banks[ptr_bank][ptr_addr + 1] = (pointer >> 8) | 0x40
 
-        for n, s in enumerate(self.__data):
+        # "home_first": these get their place in the home bank before all others (see RoomOverflow)
+        home_first = self.__info.get("home_first", ())
+        for n in sorted(range(len(self.__data)), key=lambda n: n not in home_first):
+            s = self.__data[n]
             if isinstance(s, int):
                 pointer = s
             else:

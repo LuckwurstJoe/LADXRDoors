@@ -445,7 +445,7 @@ var options =
   "category": "Doors",
   "short_key": "z",
   "label": "Sidescrollers",
-  "description": "The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon). Five pairs of staircases (in the original the ones in dungeon 7) have no section in between and lead straight to each other: with basic only in dungeon 7, with grouped and full they can be anywhere. Dungeon 7 and the Color Dungeon never have sections below their staircases.\nSections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
+  "description": "The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.\n[Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.\n[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.\n[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon). Seven pairs of staircases (in the original five in dungeon 7 and two in dungeon 3) have no section in between and lead straight to each other: with basic only in these two dungeons, with grouped and full they can be anywhere (grouped: only in the groups of these two dungeons). Dungeon 7 and the Color Dungeon never have sections below their staircases.\n[None] Like mixed, but without any sections: every staircase leads straight to another one, no items needed. A few rooms change for this: the holes in Moldorm's room are normal pits and the staircase in front of it is gone, the key that falls down a hole in dungeon 4 stays in its room and the staircase it belonged to is gone, and the diving spot in dungeon 5 becomes shallow water with a staircase. Only the fights against Angler Fish and Evil Eagle remain in 2D.\nExcept with none, the sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [
@@ -463,6 +463,11 @@ var options =
     "key": "mixed",
     "short": "2",
     "label": "Mixed"
+   },
+   {
+    "key": "none",
+    "short": "3",
+    "label": "None"
    }
   ],
   "visible_if": [
@@ -482,7 +487,7 @@ var options =
   "category": "Doors",
   "short_key": "U",
   "label": "Dropdowns",
-  "description": "Where the holes in the floor lead to. Works with door shuffle basic, grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss; with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
+  "description": "Where the holes in the floor lead to. Works with door shuffle basic, grouped and full.\n[Vanilla] All holes of a room lead to the room below them.\n[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss (not with sidescrollers none, they are normal pits then); with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.",
   "aesthetic": false,
   "default": "vanilla",
   "options": [

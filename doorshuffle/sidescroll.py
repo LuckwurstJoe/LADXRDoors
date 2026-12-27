@@ -16,9 +16,14 @@ Wer was mitbringt:
 Nicht gemischt werden:
   - Bosswege: D1 11A/11B, D4 1EF/1FF (Angler Fish). D2 13A/13B (Weg zum Boss) wird dagegen gemischt.
   - Sonderenden: D5 1A2/1A3 (Abtauchen aus 18D), D4 17C/17D (Loch in 169)
-D7 hat keine Sektionen, seine fünf Treppenpaare führen direkt von Raum zu Raum. Bei "mixed" werden sie in "Basic" untereinander neu verbunden
-(STAIRS7). Bei "Grouped" und "Full" kommen sie zu den übrigen Treppen: Es gibt dann neben den Sektionen fünf direkte Verbindungen (DIRECT),
-die irgendwo zwei Treppen verbinden. In D7 und im Farb-Dungeon gibt es nur direkte, dort lädt das Spiel keine Seitenansicht.
+D7 hat keine Sektionen, seine fünf Treppenpaare führen direkt von Raum zu Raum, in D3 gibt es zwei solche Paare. Bei "mixed" werden sie in
+"Basic" im eigenen Dungeon neu verbunden (D7: STAIRS7, D3: zusammen mit der einen Sektion). Bei "Grouped" und "Full" kommen sie zu den
+übrigen Treppen: Es gibt dann neben den Sektionen sieben direkte Verbindungen (DIRECT), die irgendwo zwei Treppen verbinden (bei "Grouped"
+in der Gruppe, aus der sie stammen). In D7 und im Farb-Dungeon gibt es nur direkte, dort lädt das Spiel keine Seitenansicht.
+"none": Alle Sektionen fallen weg, jede Treppe führt direkt zu einer anderen (UNDER). Damit das überall aufgeht, ändern sich einige Räume
+(_without_2d für die Logik, _remove_2d für die ROM): Die Löcher bei Moldorm (106) sind normale Gruben und die Leiter in 10B ist weg. In D4 169
+sind die Löcher fester Boden, der Schlüssel bleibt dort liegen, und die Leiter in 16A ist weg. D5 18D hat nur seichtes Wasser und statt der
+Tauchstelle eine Treppe. In 2D bleiben nur die Kämpfe gegen Angler Fish und Evil Eagle.
 D1 118/119 und D3 1AA/1AB sind dabei, aber allein in ihrem Dungeon: Bei "Im Dungeon" bleiben sie liegen.
 
 Fest eingebaute Abfragen auf Seitenansicht-Räume (patches/roomMix.py ROOM_CHECKS: 02:6CD1, 02:6D1F, 02:6DCC,
@@ -35,10 +40,12 @@ from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 MODULES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}
 # Option "sidescrollers": Vanilla = alles wie im Original, Sections ("dungeon") = Treppenpaare bleiben, nur
 # die Sektionen darunter tauschen im eigenen Dungeon, Mixed = Treppen und Sektionen frei über alle Dungeons (bei Basic: im eigenen Dungeon, basic.py)
-MODES = ("vanilla", "dungeon", "mixed")
+# None = wie Mixed, nur ohne Sektionen: jede Treppe führt direkt zu einer anderen
+MODES = ("vanilla", "dungeon", "mixed", "none")
+FREE_STAIRS = ("mixed", "none")   # Stufen, bei denen die Treppen einzeln wandern
 # Merker in der ROM ($37:7FFF) für den Tracker: nur die Stufe, keine Verbindungen. 0 (ältere ROM) = Mixed
 ROM_FLAG = 0x3FFF
-ROM_MODE = {"vanilla": 1, "dungeon": 2, "mixed": 3}
+ROM_MODE = {"vanilla": 1, "dungeon": 2, "mixed": 3, "none": 4}
 
 
 class Section:
@@ -97,7 +104,18 @@ CONNECTOR = Section(1, "Boss", 0x11A, 0x11B, ("bossweg", "basement"), ("bossweg"
 # Direkte Treppen in D7 (Einheit = Raum, Bereich immer "treppe"), Paare wie im Original
 STAIRS7 = (("202", "211"), ("203", "212"), ("209", "217"), ("20C", "21A"), ("21D", "22A"))
 # Dieselben Treppen als "Sektionen" ohne Räume, für die gemeinsame Verteilung bei Grouped/Full
-DIRECT = [Section(7, f"{a}/{b}", None, None, (a, "treppe"), (b, "treppe"), None, None) for a, b in STAIRS7]
+DIRECT = [Section(7, f"{a}/{b}", None, None, (a, "treppe"), (b, "treppe"), None, None) for a, b in STAIRS7] + [
+    Section(3, "14C/156", None, None, ("14C", "a2"), ("156", "a1"), None, None),
+    Section(3, "14D/157", None, None, ("14D", "a1"), ("157", "a2"), None, None)]
+
+
+# "none": alle Treppenpaare ohne Sektion dazwischen. 18D bekommt dafür eine Treppe (_remove_2d)
+DIVE = Section(5, "18D/186", None, None, ("18D", "a1"), ("186", "a2"), None, None)
+DIVE_STAIR = (5, 4)   # Kachel der neuen Treppe in 18D
+UNDER = [Section(s.dungeon, s.name, None, None, s.stair_l, s.stair_r, None, None, s.stair_rooms) for secs in SECTIONS.values() for s in secs] + \
+    DIRECT + [DIVE]
+
+
 # Bedingungen, die zur Treppe gehören und im Original in der festen Verbindung stecken:
 # (Dungeon, Einheit) -> (Bereich mit der Treppe, Bereich davor, Bedingung bis zur Treppe)
 STAIR_REQ = {(8, "25E"): ("treppe", "a1", "MIMIC"),     # Treppe erscheint erst nach dem Mimic
@@ -131,19 +149,32 @@ class SidescrollPlan:
         self.free7 = False           # Treppen von D7 gemeinsam mit allen anderen verteilt (setzt full.generate)
         self.pairs = []              # "mixed": [(Dungeon, (Sektion, Seite), (Sektion, Seite), Sektion)]
 
+    @property
+    def free_stairs(self):
+        return self.mode in FREE_STAIRS
+
+    def direct(self):
+        """Alle direkten Verbindungen (Sektionen ohne Räume)"""
+        return UNDER if self.mode == "none" else DIRECT
+
+    def direct_of(self, dungeon):
+        """Direkte Verbindungen, die bei "Basic" zu den Treppen dieses Dungeons kommen (D7 hat nur solche: pair_stairs)"""
+        return [] if dungeon == 7 else [sec for sec in self.direct() if sec.dungeon == dungeon]
+
     def pool(self):
-        return [sec for d in sorted(SECTIONS) for sec in SECTIONS[d]]
+        """Sektionen, die zwischen den Treppen verteilt werden"""
+        return [] if self.mode == "none" else [sec for d in sorted(SECTIONS) for sec in SECTIONS[d]]
 
     def pool_ends(self):
         """[(Dungeon, Einheit, Bereich, Sektion, Seite)] aller Treppen, die zu einer Pool-Sektion führen, und der direkten aus D7"""
-        ends = [(sec.dungeon, stair[0], stair[1], sec, side) for sec in self.pool() + DIRECT
+        ends = [(sec.dungeon, stair[0], stair[1], sec, side) for sec in self.pool() + self.direct()
                 for side, stair in (("L", sec.stair_l), ("R", sec.stair_r))]
         if self.with_connector:
             ends += [(1,) + CONNECTOR.stair_r + (CONNECTOR, "R"), (1,) + CONNECTOR.stair_l + (CONNECTOR, "K")]
         return ends
 
     def all_pairs(self):
-        if self.mode == "mixed":
+        if self.free_stairs:
             return list(self.pairs)
         return [(d, (slot, "L"), (slot, "R"), sec) for d in sorted(self.placement) for slot, sec in self.placement[d]]
 
@@ -161,7 +192,7 @@ class SidescrollPlan:
             data.UNITS = dict(mod.UNITS)
             links = list(mod.FIXED_LINKS)
             drop = set()
-            for slot, sec in pairs:
+            for slot, sec in pairs + ([(sec, sec) for sec in self.direct_of(d) if sec is not DIVE] if self.free_stairs else []):
                 drop.add(_original_link(mod, slot))
             for (dd, unit), (area, before, req) in STAIR_REQ.items():
                 if dd == d and area not in data.UNITS[unit]["areas"]:
@@ -170,12 +201,14 @@ class SidescrollPlan:
                     u["inner"] = list(u["inner"]) + [(before, area, req, None)]
                     data.UNITS[unit] = u
             links = [fl for i, fl in enumerate(links) if i not in drop]
-            if self.mode != "mixed":   # "mixed": die Verbindungen setzt full._pair je Dungeon neu
+            if not self.free_stairs:   # sonst: die Verbindungen setzt full._pair je Dungeon neu
                 for slot, sec in pairs:
                     links.append((slot.stair_l, slot.stair_r, sec.l_to_r, sec.r_to_l))
             data.FIXED_LINKS = links
+            if self.mode == "none":
+                _without_2d(d, data)
             out[d] = data
-        if self.mode == "mixed":
+        if self.free_stairs:
             out[7] = self.stair_data(d7)
         return out
 
@@ -189,7 +222,9 @@ class SidescrollPlan:
 
     def sideview(self, sideview):
         """full.SIDEVIEW mit den neuen Treppenräumen je Sektion. "mixed": ohne die Pool-Sektionen, die wandern
-        getrennt von ihren Treppen (full._pair)."""
+        getrennt von ihren Treppen (full._pair). "none": nur noch der Kampf gegen den Angler Fish."""
+        if self.mode == "none":
+            return {d: [g for g in groups if 0x1EF in g[0].values()] for d, groups in sideview.items()}
         if self.mode == "mixed":
             pool = {sec.left for sec in self.pool()}
             return {d: [g for g in groups if min(g[0].values()) not in pool] for d, groups in sideview.items()}
@@ -205,7 +240,7 @@ class SidescrollPlan:
         out = []
         if self.mode == "vanilla":
             return out
-        if self.mode == "mixed":
+        if self.free_stairs:
             for d, (sa, ea), (sb, eb), sec in self.pairs:
                 if d == dungeon and sec.direct:
                     out.append("Stairs: D%d stairs %03X (from D%d) <-> stairs %03X (from D%d)" % (d, sa.stair_room(ea), sa.dungeon, sb.stair_room(eb), sb.dungeon))
@@ -230,7 +265,7 @@ def shuffle(rnd, mode):
     assert mode in MODES, mode
     if mode != "dungeon":   # Vanilla: jede Sektion auf ihrem Platz, ebenfalls ohne Zufallszahl
         plan = SidescrollPlan(mode, {d: [(sec, sec) for sec in secs] for d, secs in SECTIONS.items()})
-        if mode == "mixed" and rnd is not None:
+        if mode in FREE_STAIRS and rnd is not None:
             plan.stairs7 = pair_stairs(rnd)
         return plan
     placement = {}
@@ -240,6 +275,53 @@ def shuffle(rnd, mode):
         rnd.shuffle(order)
         placement[d] = list(zip(secs, order))
     return SidescrollPlan(mode, placement)
+
+
+def _without_2d(dungeon, data):
+    """"none": Dungeon-Daten (Kopie) ohne die übrigen Seitenansichten, passend zu _remove_2d"""
+    units = data.UNITS
+    if dungeon == 1:     # Löcher unter dem Boss sind normale Gruben, in 10B keine Leiter
+        u = units["bossweg"]
+        units["bossweg"] = dict(u, areas=[a for a in u["areas"] if a != "basement"], inner=[e for e in u["inner"] if "basement" not in e[:2]])
+    elif dungeon == 4:   # Der Schlüssel aus 169 bleibt in 169
+        del units["seite17C"]
+        u = units["169"]
+        units["169"] = dict(u, checks=u["checks"] + [("a1", "droppedkey", 0x169, "ZOL")])
+        data.FIXED_LINKS = [fl for fl in data.FIXED_LINKS if "seite17C" not in (fl[0][0], fl[1][0])]
+    elif dungeon == 5:   # 18D: überall seicht, eine Treppe statt der Tauchstelle
+        units["18D"] = dict(units["18D"], areas=["a1"], inner=[])
+        data.FIXED_LINKS = [fl for fl in data.FIXED_LINKS if ("18D", "w2") not in fl[:2]]
+
+
+def _remove_2d(rom):
+    """"none": Räume umbauen, die sonst in eine Seitenansicht führen"""
+    from roomEditor import RoomEditor, Object, ObjectWarp
+
+    def edit(room, change, extra=()):
+        re = RoomEditor(rom, room)
+        found = set()
+        objects = []
+        for obj in re.objects:
+            if isinstance(obj, ObjectWarp):
+                continue
+            if obj.type_id in change:
+                found.add(obj.type_id)
+                if change[obj.type_id] is None:
+                    continue
+                obj.type_id = change[obj.type_id]
+            objects.append(obj)
+        assert found == set(change), f"Raum {room:03X}: unerwartete Objekte"
+        re.objects = objects + list(extra)
+        re.store(rom)
+    edit(0x106, {0x1C: 0x01, 0x1E: 0xAF, 0x1F: 0xB0})   # normale Gruben wie in patches/enemies.getCleanBossRoom
+    edit(0x10B, {0xBE: 0x0D})
+    edit(0x16A, {0xBE: 0x0F})
+    edit(0x169, {0x10: None, 0x11: None, 0x12: None, 0x13: None, 0x1C: None})
+    x, y = DIVE_STAIR
+    edit(0x18D, {0x0E: None}, [Object(x, y, 0xBE), ObjectWarp(1, 4, 0x186, 136, 32)])
+    # Schlüssel in 169: Im Original gilt der Raum schon als erledigt, wenn der Schlüssel erscheint (er liegt dann in 17C). Jetzt wie überall
+    # erst beim Aufheben.
+    rom.patch(0x02, 0x1E0A, "2009", "1809")
 
 
 def pair_stairs(rnd):
@@ -263,6 +345,9 @@ def stair_ways(stair):
     if stair not in _ways:
         d, unit, area = stair
         come, leave, pegs = set(), set(), False
+        if any(s[5] == area for s in MODULES[d].UNITS.get(unit, {"slots": ()})["slots"]):   # Ausgang gleich an der Treppe (D3 14C)
+            _ways[stair] = ({0, 1}, {0, 1})
+            return _ways[stair]
         for a, b, fwd, back in MODULES[d].UNITS[unit]["inner"]:
             for x, y, req in ((a, b, fwd), (b, a, back)):
                 if req is not False and area in (x, y):
@@ -326,10 +411,10 @@ def apply(rom, plan):
             for end, room in (("L", sec.left), ("R", sec.right)):
                 entry[sec, end] = _warp(rom, sec.stair_room(end))[2]
                 exit_[sec, end] = _warp(rom, room)[2]
-    if plan.mode == "mixed":   # D7: Ankunft wie beim Original-Partner der Treppe, zu der es geht
+    if plan.free_stairs:   # direkte Treppen: Ankunft wie beim Original-Partner der Treppe, zu der es geht
         arrive = {}
-        for a, b in STAIRS7:
-            for x, y in ((a, b), (b, a)):
+        for sec in DIRECT:
+            for x, y in ((sec.stair_l[0], sec.stair_r[0]), (sec.stair_r[0], sec.stair_l[0])):
                 w = _warp(rom, int(x, 16))
                 assert w[1] == int(y, 16), f"Treppe {x} führt nicht nach {y}"
                 arrive[y] = w[2]
@@ -339,6 +424,15 @@ def apply(rom, plan):
         for sec in DIRECT:
             for end in "LR":
                 exit_[sec, end] = arrive["%03X" % sec.stair_room(end)]
+    if plan.mode == "none":
+        originals = [sec for secs in SECTIONS.values() for sec in secs]
+        for sec, old in zip(UNDER, originals):
+            for end in "LR":
+                exit_[sec, end] = exit_[old, end]
+        exit_[DIVE, "R"] = _warp(rom, 0x1A2)[2]
+        w = _warp(rom, 0x1A3)[2]
+        exit_[DIVE, "L"] = bytes([w[0], w[1], w[2], DIVE_STAIR[0] * 16 + 8, DIVE_STAIR[1] * 16 + 16])
+        _remove_2d(rom)
     if plan.connector is not None:
         entry[CONNECTOR, "R"] = _warp(rom, 0x10B)[2]
         exit_[CONNECTOR, "R"] = _warp(rom, 0x11B)[2]
@@ -382,11 +476,19 @@ def from_rom(rom, mode, with_connector=False):
     if mode == "dungeon":
         by_left = {sec.left: sec for secs in SECTIONS.values() for sec in secs}
         return SidescrollPlan(mode, {d: [(slot, by_left[_warp(rom, slot.stair_room("L"))[1]]) for slot in secs] for d, secs in SECTIONS.items()})
+    if mode == "none":
+        stairs = {}
     plan = shuffle(None, mode)
     plan.stairs7 = sorted({tuple(sorted((r, "%03X" % _warp(rom, int(r, 16))[1]))) for pair in STAIRS7 for r in pair})
-    if with_connector:
+    if with_connector and mode == "mixed":
         plan.with_connector = True
         stairs[0x10B] = (CONNECTOR, "R")
         plan.connector = stairs[_warp(rom, CONNECTOR.right)[1]]
-    plan.pairs = [(d, stairs[_warp(rom, sec.left)[1]], stairs[_warp(rom, sec.right)[1]], sec) for d, secs in SECTIONS.items() for sec in secs]
+    plan.pairs = [(d, stairs[_warp(rom, sec.left)[1]], stairs[_warp(rom, sec.right)[1]], sec) for d, secs in SECTIONS.items() for sec in secs if mode == "mixed"]
+    for d in SECTIONS:   # direkte Verbindungen: Treppen, die gleich zu einer anderen Treppe führen
+        stairs.update({sec.stair_room(end): (sec, end) for sec in plan.direct_of(d) for end in "LR"})
+    for d in SECTIONS:
+        mine = sorted(r for r, (sec, _) in stairs.items() if sec.dungeon == d)
+        found = [(r, t) for r, t in ((r, _warp(rom, r)[1]) for r in mine) if t in stairs and r < t]
+        plan.pairs += [(d, stairs[a], stairs[b], sec) for (a, b), sec in zip(found, plan.direct_of(d))]
     return plan

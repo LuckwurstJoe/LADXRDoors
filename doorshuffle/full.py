@@ -268,6 +268,7 @@ class _Blocks:
             for fl in data.FIXED_LINKS:
                 union(gname(src, fl[0][0]), gname(src, fl[1][0]))
         for grp in TOGETHER:
+            grp = [r for r in grp if r in room_unit]   # 17C fehlt, wenn es keine 2D-Sektionen gibt (sidescroll._without_2d)
             for r in grp[1:]:
                 union(room_unit[grp[0]], room_unit[r])
         self.sideviews = []   # (src, cells, Einheit)
@@ -415,7 +416,10 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
     lo = {d: round(vanilla[d] * SIZE_LOW) for d in hosts}
     hi = {d: round(vanilla[d] * SIZE_HIGH) for d in hosts}
     # D7/D8 und der Farb-Dungeon liegen in eigenen Raumgruppen: dort müssen genau so viele Räume landen, wie Plätze frei werden
-    places = {d: vanilla[d] + sum(len(cells) for cells, _ in _SIDEVIEW_ALL.get(d, ())) for d in hosts if group_of(d) != 1}
+    # (ohne 2D-Sektionen bleiben deren Räume auf ihren Plätzen liegen, unbenutzt)
+    no_2d = _MIXED is not None and _MIXED.mode == "none"
+    places = {d: vanilla[d] + sum(len(cells) for cells, _ in (SIDEVIEW if no_2d else _SIDEVIEW_ALL).get(d, ())) for d in hosts if group_of(d) != 1}
+    direct_only = tuple(places) if no_2d else DIRECT_ONLY
     barred = _barred(blocks)
 
     home_of = {b: blocks.src(b) for b in blocks.members}
@@ -482,14 +486,13 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
     spot_reserve, door_reserve = (GROUPED_SPOT_RESERVE, GROUPED_DOOR_RESERVE) if group else (SPOT_RESERVE, DOOR_RESERVE)
     key_doors = {d: [_key_doors(d, n) for n in range(80)] for d in hosts}   # nach Zahl der Schlüsselblöcke
 
-    # Direkte Verbindungen gibt es nur in der Gruppe von D7 (ohne Gruppen überall)
-    direct_ok = {d: _MIXED is not None and (not group or 7 in group[d]) for d in hosts}
-    n_direct = len(sidescroll.DIRECT)
+    # Direkte Verbindungen gibt es nur in den Gruppen von D7 und D3 (ohne Gruppen überall)
+    n_direct = {d: len(_direct_in(group and group[d])) if _MIXED is not None else 0 for d in hosts}
 
     def direct_need(d, agg):
         """So viele direkte Verbindungen braucht der Dungeon, damit die Raumzahl aufgeht (nur Dungeons in places)"""
         n, side, ends = agg[8], agg[13], agg[14]
-        return ends // 2 if d in DIRECT_ONLY else (n + side + ends - places[d]) // 2
+        return ends // 2 if d in direct_only else (n + side + ends - places[d]) // 2
 
     def host_cost(d, agg):
         v0, v1, v2, v3, up, down, left, right, n, locks, spots, pegs, switches, side, ends = agg
@@ -507,8 +510,8 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
         if pegs and not switches:
             short += 2
         if d in places:
-            most = 2 * min(n_direct, ends // 2) if direct_ok[d] else 0
-            if d in DIRECT_ONLY:
+            most = 2 * min(n_direct[d], ends // 2)
+            if d in direct_only:
                 short += abs(n + side - places[d]) + (ends - most if ends > most else 0)
             else:
                 more = n + side + ends - places[d]   # so viele Räume zu viel, wenn jede Verbindung eine Sektion ist
@@ -575,10 +578,10 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
     blocks.direct = {}
     if _MIXED is not None:
         blocks.direct = {d: direct_need(d, agg[d]) for d in places}
-        rest = n_direct - sum(blocks.direct.values())
-        others = sum(agg[d][14] // 2 for d in hosts if d not in places and direct_ok[d])
-        if not 0 <= rest <= others:
-            return None
+        for part in parts:
+            rest = n_direct[part[0]] - sum(blocks.direct.get(d, 0) for d in part)
+            if not 0 <= rest <= sum(agg[d][14] // 2 for d in part if d not in places):
+                return None
     return assign
 
 
@@ -646,18 +649,23 @@ _SV_POS = {0x118: (5, 0), 0x11A: (5, 1), 0x13A: (3, 3), 0x13C: (3, 4), 0x13E: (3
            0x266: (5, 1), 0x268: (1, 7), 0x26A: (5, 7)}
 
 
+def _direct_in(part):
+    """Direkte Verbindungen, die in diese Gruppe von Dungeons gehören (None: alle)"""
+    return [sec for sec in _MIXED.direct() if part is None or sec.dungeon in part]
+
+
 def _pair(blocks, assign, rnd, group=None):
     """Sidescroller Shuffle "Gemischt": In jedem Dungeon die Treppen-Enden zu Paaren verbinden und jedem Paar eine
     Sektion aus dem Pool aller Dungeons (group: nur denen seiner Gruppe) geben. Die erste Treppe eines Paars führt ins linke Ende.
-    Dazu kommen die fünf direkten Verbindungen (sidescroll.DIRECT, Sektionen ohne Räume): blocks.direct sagt, wie viele davon D7, D8 und
-    der Farb-Dungeon brauchen (_distribute), der Rest landet irgendwo in den übrigen Dungeons (group: in der Gruppe von D7).
+    Dazu kommen die sieben direkten Verbindungen (sidescroll.DIRECT, Sektionen ohne Räume): blocks.direct sagt, wie viele davon D7, D8 und
+    der Farb-Dungeon brauchen (_distribute), der Rest landet irgendwo in den übrigen Dungeons (group: je Gruppe die von D7 und D3).
     Ergebnis: ([(Dungeon, (Sektion, Seite), (Sektion, Seite), Sektion)], {Dungeon: [cells]}, {Dungeon: [feste Verbindungen]})"""
     by_host = {}
     for b, ends in sorted(blocks.ends.items(), key=lambda kv: str(kv[0])):
         by_host.setdefault(assign[b], []).extend(ends)
     pool = _MIXED.pool()
     rnd.shuffle(pool)
-    direct = list(sidescroll.DIRECT)
+    direct = list(_MIXED.direct())
     rnd.shuffle(direct)
     stair = lambda e: (e[1].dungeon,) + (e[1].stair_l if e[2] == "L" else e[1].stair_r)
     pairs, free, links, connector = [], {}, {}, None
@@ -684,12 +692,13 @@ def _pair(blocks, assign, rnd, group=None):
             return None
         todo += [[d, a, b, False] for a, b in two]
     # Direkte Verbindungen verteilen
-    rest = len(direct) - sum(blocks.direct.values())
     for d, count in blocks.direct.items():
         for t in rnd.sample([t for t in todo if t[0] == d], count):
             t[3] = True
-    for t in rnd.sample([t for t in todo if t[0] not in blocks.direct and (group is None or 7 in group[t[0]])], rest):
-        t[3] = True
+    for part in sorted({tuple(p) for p in group.values()}) if group else [None]:
+        rest = len(_direct_in(part)) - sum(n for d, n in blocks.direct.items() if part is None or d in part)
+        for t in rnd.sample([t for t in todo if t[0] not in blocks.direct and (part is None or t[0] in part)], rest):
+            t[3] = True
     # Treppe, von der man je nach Stellung nicht mehr weg kommt (202): hinüber ohne Items, also direkt oder durch eine Sektion ohne Bedingung
     todo.sort(key=lambda t: not any(sidescroll.trap(stair(e)) for e in t[1:3]))
     for t in todo:
@@ -882,7 +891,7 @@ def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdow
     (doorshuffle/bossdoor.py)."""
     global SOURCES, SIDEVIEW, _MIXED, _PRE, _FREE_PRE
     saved = SOURCES, SIDEVIEW, _MIXED, _PRE, _FREE_PRE
-    connector = dropdowns and mixed is not None
+    connector = dropdowns and mixed is not None and mixed.mode == "mixed"
     _FREE_PRE = bossdoors
     if bossdoors:
         _PRE = {}
@@ -891,9 +900,9 @@ def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdow
         _PRE = pre_boss(connector)
         SOURCES = _split_bossweg(sources or SOURCES, _PRE)   # Boss-Vorräume als eigene, wandernde Einheiten
     if dropdowns:
-        SOURCES = dropdown.split_sources(SOURCES, mixed is not None)
+        SOURCES = dropdown.split_sources(SOURCES, connector)
     if mixed is not None:
-        mixed.with_connector = dropdowns
+        mixed.with_connector = connector
         # Treppen von D7: kommen zu allen anderen (_pair)
         mixed.free7 = True
         data = SimpleNamespace(**{k: v for k, v in vars(SOURCES[7]).items() if not k.startswith("_")})
@@ -944,7 +953,7 @@ def _generate(rnd, attempts, dropdowns=False, grouped=False):
                 data = _merge(d, units, names, unit_pos, tuple(links.get(d, ())) + tuple(dropdown.links(holes)))
                 data.HOLES = holes
                 data.SQ_AREAS = sorted({h.target[:2] for h in holes})
-                if d == 1 and dropdowns:
+                if d == 1 and dropdowns and not (_MIXED is not None and _MIXED.mode == "none"):
                     data.BOSS_HOLES = True   # die Löcher im Bossraum führen bei jedem Boss in den Verbinder
                     if connector is not None:
                         data.SQ_AREAS.append(("D1_bossweg", "basement"))

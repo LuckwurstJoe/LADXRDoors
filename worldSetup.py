@@ -292,7 +292,7 @@ class WorldSetup:
             if settings.doorshuffle in ("grouped", "full"):
                 # Die Räume aller Dungeons werden auf alle Dungeons verteilt ("Grouped": nur innerhalb zufälliger Gruppen)
                 import doorshuffle.full
-                mixed = self.sidescroll if self.sidescroll.mode == "mixed" else None
+                mixed = self.sidescroll if self.sidescroll.free_stairs else None
                 self.door_layouts.update(doorshuffle.full.generate(rnd, sources=sources, sideview=sideview, mixed=mixed,
                                                                           dropdowns=settings.dropdowns == "mixed",
                                                                           grouped=settings.doorshuffle == "grouped",

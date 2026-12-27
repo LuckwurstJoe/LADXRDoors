@@ -44,7 +44,7 @@ def split_sources(sources, connector=False, instruments=False):
         assert not any(s[2] == "O" for s in u["slots"]), f"D{d}: Vorraum {pre} hat oben schon einen Ausgang"
         data.UNITS[pre] = dict(u, slots=u["slots"] + [(pre + ".O", (0, 0), "O", "nightmare", [4], door)])
         data.BOSS_BACK = back
-        if d == 1 and not connector:   # Leiter aus dem Keller unter dem Bossraum
+        if d == 1 and not connector and "basement" in bw["areas"]:   # Leiter aus dem Keller unter dem Bossraum
             data.FIXED_LINKS = data.FIXED_LINKS + [(("bossweg", "basement"), ("10B", "fourblade"), None, None)]
         if instruments:
             _split_instrument(d, data)

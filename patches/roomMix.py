@@ -420,25 +420,6 @@ def _patch_color_palettes(rom):
         ldh  a, [$FFF9]      ; hIsSideScrolling: unverändert
         and  a
         ret  nz
-        ldh  a, [$FFFC]      ; Boss (300) und Minibosse (303, 30C) des Farb-Dungeons: Sonderfarben hat 36:6D4D
-        inc  a               ; schon gesetzt (Boss-Sockel 6 und 7, Miniboss 7), nicht überschreiben
-        jr   nz, .notSpecial
-        ldh  a, [$FFCA]
-        and  a
-        ret  z
-        cp   $03
-        jr   z, .minibossRoom
-        cp   $0C
-        jr   nz, .notSpecial
-    .minibossRoom:
-        ld   hl, $6810       ; nur Palette 6 auf die des Farb-Dungeons
-        ld   de, $DC80
-        call CopyPalette
-        ld   a, [$DDD1]      ; wPaletteDataFlags: dazu die Sprite-Paletten
-        or   $02
-        ld   [$DDD1], a
-        ret
-    .notSpecial:
         ldh  a, [$FFF7]
         ld   d, a
         inc  a
@@ -481,10 +462,20 @@ def _patch_color_palettes(rom):
         ld   a, [hl+]
         ld   h, [hl]
         ld   l, a
+        bit  7, h            ; Bit 15: nur Palette 7, die 6 bleibt die des Dungeons
+        jr   z, .copy
+        res  7, h
+        push hl
+        call .host
+        pop  hl
+        ld   de, $DC88
+        call CopyPalette
+        jr   .show
     .copy:
         ld   de, $DC80
         call CopyPalette
         call CopyPalette
+    .show:
         ld   a, $03          ; wPaletteDataFlags: alles neu anzeigen
         ld   [$DDD1], a
         ret
@@ -767,6 +758,10 @@ def apply_plan(rom, plan):
 # Gegner mit eigenen Sprite-Farben (Nummer der Palette in der Tabelle 21:51F6). Im Original lädt sie das Spiel in einem
 # Raum davor: Rolling Bones, Genie, Slime Eel, Säulen in D7
 SPRITE_PALETTES = {0x81: 0x0A, 0x5C: 0x10, 0x5D: 0x0E, 0xA7: 0x13}
+# Boss und Minibosse des Farb-Dungeons: Im Original gehört die Farbe zum Raum (36:6D27) statt zum Gegner. Sind sie gemischt, waren
+# sie woanders falsch (Avalaunch, der Stein-Hinox, lila statt oliv) und wer in ihren Räumen steht, bekam ihre Farbe.
+# Gegner -> (Adresse in Bank $36, Länge: 8 = nur Palette 7, 16 = Palette 6 und 7)
+COLOR_SPRITE_PALETTES = {0xF4: (0x2CE1, 8), 0xF8: (0x2CE9, 8), 0xF9: (0x2D01, 16)}
 
 
 def _fix_room_palettes(rom):
@@ -783,6 +778,7 @@ def _fix_room_palettes(rom):
     keep = [e for e in entries if 8 <= e[0] < 0xFE or (e[0], e[1]) in ((3, 0xEF), (6, 0xF8))]
     assert len(keep) == PALETTE_KEEP, "Paletten-Tabelle 21:523A unerwartet"
     data = b"".join(keep)
+    own = []   # (Stelle in data, Farben) für COLOR_SPRITE_PALETTES
     for slot, (host, _) in sorted(grid_positions(rom).items()):
         for entity in RoomEditor(rom, slot).entities:
             if entity[2] in SPRITE_PALETTES:
@@ -790,7 +786,20 @@ def _fix_room_palettes(rom):
                 address = (bank[pointer] | bank[pointer + 1] << 8) + 0x40
                 data += bytes([host, slot & 0xFF, address & 0xFF, address >> 8])
                 break
+            if entity[2] in COLOR_SPRITE_PALETTES:
+                start, length = COLOR_SPRITE_PALETTES[entity[2]]
+                own.append((len(data) + 2, bytes(rom.banks[0x36][start:start + length])))
+                data += bytes([host, slot & 0xFF, 0, 0])
+                break
     data += b"\xFE"
+    data = bytearray(data)
+    place = {}   # die Farben stehen hinter der Liste, jede nur einmal
+    for at, colors in own:
+        if colors not in place:
+            place[colors] = 0x4000 + PALETTE_TABLE + len(data)
+            data += colors
+        address = place[colors] | (0x8000 if len(colors) == 8 else 0)
+        data[at:at + 2] = bytes([address & 0xFF, address >> 8])
     assert len(data) <= size, "zu viele Räume mit eigenen Sprite-Farben"
     bank[PALETTE_TABLE:PALETTE_TABLE + size] = data.ljust(size, b"\xFE")
     rom.patch(0x21, 0x118B, "062D", "06%02X" % PALETTE_KEEP)

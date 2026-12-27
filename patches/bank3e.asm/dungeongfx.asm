@@ -167,6 +167,7 @@ DungeonSwitchBlockFix:
 ; Treppe nach unten, Teile im Farb-Dungeon). Hat der nächste Raum denselben Raum-Kachelsatz, lädt das Original ihn nicht neu, und
 ; dort bleiben die Schalterblöcke stehen (z.B. 21E -> 188). Im Original liegen solche Räume nie nebeneinander, mit gemischten
 ; Türen schon: dann den Kachelsatz neu laden lassen.
+; Nicht in der Seitenansicht: Der Merker $DD91 bleibt beim Abstieg über eine Treppe stehen, und der Warp hat dort schon alles geladen.
 DungeonSwitchBlockTiles:
         ld   a, [$D6FA]      ; wRoomSwitchableObject (neuer Raum)
         cp   $02
@@ -180,6 +181,12 @@ DungeonSwitchBlockTiles:
         ret  nz
         xor  a
         ld   [$DD91], a
+        ldh  a, [$FFF9]      ; hIsSideScrolling: Seitenansicht hat eigene Kacheln, der Raum-Kachelsatz würde sie zerstören
+        and  a
+        ret  nz
+        ldh  a, [$FF94]      ; hWorldTileset: $FF = kein eigener Satz, nichts zu laden
+        inc  a
+        ret  z
         ldh  a, [$FF90]      ; hNeedsUpdatingBGTiles: wird schon geladen?
         and  a
         ret  nz

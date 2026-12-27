@@ -202,29 +202,29 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
             # ("_m" + "l" was "Health mode: Low max" there). So settings that only exist in this fork use digits for their values.
             Setting('doorshuffle', 'Doors', 'J', 'Door shuffle', options=[('none', '', 'None'), ('basic', '1', 'Basic'), ('grouped', '2', 'Grouped'), ('full', '3', 'Full')], default='none',
                 old_short={'b': 'basic', 'g': 'grouped', 'f': 'full'},
-                description="""Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive. The door for the Nightmare Key can be at the top of any suitable room of its dungeon (not in dungeon 7).
+                description="""Experimental: shuffles the rooms inside the dungeons. Only works with the normal overworld or dungeon dive.
 [None] Vanilla dungeons.
-[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 the middle of floor 3, which the falling pillars replace, stays as one block, and the iron ball can always be carried to all four pillars without stairs).
-[Grouped] Like full, but the dungeons are split into three random groups of three that only swap rooms with each other. Which dungeons belong together is up to you to find out.
-[Full] The rooms of all dungeons are spread across all dungeons, including the entrance rooms and the old rooms before the bosses. The boss rooms and the middle of floor 3 in dungeon 7, which the falling pillars replace, stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
+[Basic] Rooms are shuffled within their own dungeon.
+[Grouped] Like full, but in three random groups of three dungeons. Which ones belong together is up to you to find out.
+[Full] Rooms are spread across all dungeons.
+The door for the Nightmare Key can be almost anywhere in its dungeon (not in dungeon 7). Lost the iron ball in dungeon 7? Save & Quit puts it back."""),
             Setting('sidescrollers', 'Doors', 'z', 'Sidescrollers', options=[('vanilla', '', 'Vanilla'), ('dungeon', '1', 'Sections only'), ('mixed', '2', 'Mixed'), ('none', '3', 'None')], default='vanilla',
                 old_short={'v': 'vanilla', 's': 'dungeon', 'm': 'mixed'},
-                description="""The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.
-[Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.
-[Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.
-[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon). Seven pairs of staircases (in the original five in dungeon 7 and two in dungeon 3) have no section in between and lead straight to each other: with basic only in these two dungeons, with grouped and full they can be anywhere (grouped: only in the groups of these two dungeons). Dungeon 7 and the Color Dungeon never have sections below their staircases.
-[None] Like mixed, but without any sections: every staircase leads straight to another one, no items needed. A few rooms change for this: the holes in Moldorm's room are normal pits and the staircase in front of it is gone, the key that falls down a hole in dungeon 4 stays in its room and the staircase it belonged to is gone, and the diving spot in dungeon 5 becomes shallow water with a staircase. Only the fights against Angler Fish and Evil Eagle remain in 2D.
-Except with none, the sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.""",
+                description="""The staircases and the 2D sections below them.
+[Vanilla] Like in the original game.
+[Sections only] Only the 2D sections swap places, within their dungeon.
+[Mixed] Staircases and 2D sections are shuffled. Some staircases lead straight to each other.
+[None] Staircases are shuffled, without 2D sections. Only Angler Fish and Evil Eagle are still fought in 2D.""",
                 visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('dropdowns', 'Doors', 'U', 'Dropdowns', options=[('vanilla', '', 'Vanilla'), ('mixed', '1', 'Mixed')], default='vanilla', old_short={'m': 'mixed'},
-                description="""Where the holes in the floor lead to. Works with door shuffle basic, grouped and full.
-[Vanilla] All holes of a room lead to the room below them.
-[Mixed] The holes on dungeon 7 floor 2 lead to random spots in the dungeon their room is in. Separate holes have their own targets, connected ones share one. They are one way: if there is no way back, use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below it with every boss (not with sidescrollers none, they are normal pits then); with mixed sidescrollers that section leads to a random staircase and the room before the dungeon 1 boss is swapped as well. The holes on dungeon 7 floor 3 and the hole with the key in dungeon 4 stay.""",
+                description="""Where the holes in the floor lead to.
+[Vanilla] To the room below.
+[Mixed] The holes on dungeon 7 floor 2 lead to random spots. No way back? Use Save & Quit. The holes in the dungeon 1 boss room lead to the 2D section below with every boss (with sidescrollers none they are normal pits).""",
                 visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('instrumentrooms', 'Doors', '_', 'Instrument rooms', options=[('vanilla', '', 'Vanilla'), ('mixed', '1', 'Mixed')], default='vanilla', old_short={'m': 'mixed'},
-                description="""Where the rooms with the instruments are. Works with door shuffle basic, grouped and full.
-[Vanilla] The instrument is right behind the boss.
-[Mixed] The instrument room can be behind any suitable door of its dungeon, so you may find it without fighting the boss. The dungeon goes on behind the boss instead, sometimes only a bit, sometimes most of it, and the only way there is through the boss room. Taking the instrument still takes you out of the dungeon. Dungeon 7 always stays vanilla. In the color dungeon this moves the fairy's room.""",
+                description="""Where the instruments are.
+[Vanilla] Right behind the boss.
+[Mixed] Anywhere in the dungeon, so you may find it without fighting the boss. The dungeon goes on behind the boss instead. Dungeon 7 stays vanilla.""",
                 visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('boss', 'Gameplay', 'B', 'Boss shuffle', options=[('default', '', 'Normal'), ('shuffle', 's', 'Shuffle'), ('random', 'r', 'Randomize')], default='default',
                 description='Randomizes the dungeon bosses that each dungeon has.'),

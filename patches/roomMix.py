@@ -691,7 +691,7 @@ def _alt_arrival(rom, name, lobbies):
 
 def apply_plan(rom, plan):
     """Door Shuffle "Full": Räume auf ihre Plätze legen, Raster, Warps und Portale schreiben (doorshuffle/full.py)."""
-    from doorshuffle.full import ENTRANCE_ROOM
+    from doorshuffle.full import ENTRANCE_ROOM, D7_OUTER
     from patches.doorShuffle import MINIBOSS_PORTAL_ROOM
     host = plan.host_of_room()
     entrance_of = {room: d for d, room in ENTRANCE_ROOM.items()}
@@ -728,8 +728,8 @@ def apply_plan(rom, plan):
     empty_ff = 0xFF in rom.banks[0x14][grid_addr(COLOR_MAP):grid_addr(COLOR_MAP) + 64]
     for d, grid in grids.items():
         for index in range(64):
-            if d == 7 and index % 8 >= 4:
-                continue   # 3F und 4F: Raster bleibt, wie es ist (auch mit den Änderungen des Boss-Shuffles)
+            if d == 7 and index % 8 >= 4 and (index % 8, index // 8) not in D7_OUTER:
+                continue   # Mitte von 3F, 4F und Bossweg: Raster bleibt, wie es ist (auch das zweite nach dem Einsturz)
             room = grid.get(index)
             for base in grid_addrs(map_of(d)):
                 # Farb-Dungeon: leere Felder sind beim Boss-Shuffle $FF, weil dort 0 der Bossraum ist
@@ -797,10 +797,10 @@ def _fix_room_palettes(rom):
 
 
 def _patch_ball(rom, plan):
-    """D7, Eisenkugel: Kacheln der Kugel in jedem Raum mitladen, der jetzt in D7 1F/2F liegt (patches/doorShuffle.py)"""
+    """D7, Eisenkugel: Kacheln der Kugel in jedem Raum mitladen, der jetzt in D7 liegt (patches/doorShuffle.py)"""
     from patches.doorShuffle import ball_sprites
     for room, d in plan.host_of_room().items():
-        if d == 7 and not 0x220 <= room < 0x22F and room not in (0x2E8, 0x2F8):   # 3F/4F und Evil Eagle: dorthin kommt sie nicht
+        if d == 7 and room not in (0x22C, 0x2E8, 0x2F8):   # Instrument und Evil Eagle: dorthin kommt sie nicht
             ball_sprites(rom, [plan.slots[room]])
 
 

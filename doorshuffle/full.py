@@ -7,13 +7,13 @@ anderen Raumgruppe ($1xx, $2xx, $3xx), bekommt der Raum dort einen neuen Platz (
 - Die Eingangsräume werden 1:1 untereinander getauscht (LOBBIES, D7 behält seinen). Der Gast bekommt den Platz (Raumnummer im
   Spiel) und die Rasterposition des Eingangsraums, den er ersetzt: Oberwelt, Save & Quit und Portale finden ihn von selbst.
 - Der Bossweg (Bossraum, Instrument) bleibt im eigenen Dungeon.
-- D7: 1F und 2F sind dabei. Fest bleiben 3F und 4F (das Spiel tauscht den Kern beim Einsturz aus), der Raum mit der Kugel
+- D7: Fest bleiben die Mitte von 3F und 4F (das Spiel tauscht sie beim Einsturz aus), der Raum mit der Kugel
   und die vier Säulenräume. Von der Kugel muss man ohne Etagenwechsel zu jeder Säule kommen, und von jeder Säule zu den
   anderen (ROUTES in d7.py).
 - Räume, die über Treppen (Seitenansicht) oder Löcher verbunden sind, wandern zusammen als Block; ihre Warps
   werden auf die neue Karte umgeschrieben.
-- Minibossräume mit Portal werden nur 1:1 untereinander getauscht: Jeder Dungeon von D1-D8 hat genau einen. In D7 bleibt
-  der eigene (3F), die beiden Minibossräume des Farb-Dungeons (ohne Portal) bleiben dort. Der
+- Minibossräume mit Portal werden nur 1:1 untereinander getauscht: Jeder Dungeon von D1-D8 hat genau einen.
+  Die beiden Minibossräume des Farb-Dungeons (ohne Portal) bleiben dort. Der
   Miniboss selbst wandert nicht mit: Jeder Dungeon behält seinen (siehe miniboss_mapping).
 - Miniboss-Portale führen immer zum Eingang des Dungeons, in dem der Raum liegt.
 - Die Anzahl der kleinen Schlüssel eines Dungeons ergibt sich aus den Schlössern, die in ihm landen.
@@ -30,6 +30,7 @@ from . import d0, d1, d2, d3, d4, d5, d6, d7, d8
 from . import layout as L
 from . import dropdown
 from . import bossdoor
+from . import sidescroll
 
 SOURCES = {1: d1, 2: d2, 3: d3, 4: d4, 5: d5, 6: d6, 7: d7, 8: d8, 0: d0}   # 0 = Farb-Dungeon
 HOSTS = (1, 2, 3, 4, 5, 6, 7, 8, 0)
@@ -164,13 +165,14 @@ HOME_ROOMS = {
     0x126,   # D2: Sauger (nur in D2 auf Sprite-Platz 3) und ein weiterer Gegner bräuchten denselben Sprite-Platz
     0x303, 0x30C,   # Farb-Dungeon: seine beiden Minibosse
 }
-# Minibossräume mit Portal: genau einer je Dungeon (D7: 228 liegt auf 3F und bleibt dort)
-MINIBOSS_ROOMS = {0x111, 0x128, 0x145, 0x164, 0x193, 0x1C5, 0x23F}
+# Minibossräume mit Portal: genau einer je Dungeon
+MINIBOSS_ROOMS = {0x111, 0x128, 0x145, 0x164, 0x193, 0x1C5, 0x228, 0x23F}
 
 # Zellen, die frei bleiben müssen, wenn ihr Original-Raum nicht mehr da ist
 # (D6: im Spiel fest eingebaute Schleife bei Rasterposition $1D nach oben)
-# (D7: rechte Hälfte = 3F und 4F, beim Einsturz und beim Boss-Shuffle werden dort Räume verschoben)
-KEEP_EMPTY = {6: {(5, 3)}, 7: {(x, y) for x in range(4, 8) for y in range(8)}}
+# (D7: rechte Hälfte = 3F und 4F, dort sind nur die acht Plätze um die Mitte von 3F frei: Beim Einsturz lädt das Spiel ein zweites Raster)
+D7_OUTER = {(5, 4), (6, 4), (4, 5), (7, 5), (4, 6), (7, 6), (5, 7), (6, 7)}
+KEEP_EMPTY = {6: {(5, 3)}, 7: {(x, y) for x in range(4, 8) for y in range(8)} - D7_OUTER}
 
 
 
@@ -192,7 +194,7 @@ NO_BALL_WATER = {
     0x178, 0x179, 0x17A, 0x17B, 0x18D, 0x190, 0x19A, 0x19D, 0x19F, 0x1B6, 0x1BE, 0x1C6, 0x1CD, 0x234, 0x235,
     0x238, 0x23A, 0x23B, 0x23C, 0x241, 0x247, 0x248, 0x249, 0x24A, 0x24F, 0x250, 0x256, 0x257, 0x258, 0x259, 0x301}
 # Schlüsselblöcke je Einheit, wenn mehrere Übergänge denselben Block beschreiben
-UNIT_LOCKS = {"21E": 1}
+UNIT_LOCKS = {"21E": 1, "221": 1}
 
 ORDER = (0, 2, 1, 6, 3, 4, 8, 5, 7)   # Dungeons, bei denen es öfter nicht aufgeht, zuerst; D7 zuletzt, es rechnet am längsten (Kugelweg)
 DISTRIBUTE_ITERS = 200000
@@ -373,10 +375,15 @@ def _block_info(units, names):
     return locks, conv, spots, pegs, switches
 
 
+# Nur direkte Treppen (sidescroll.DIRECT): D7 lädt für die Seitenansicht andere Kacheln, im Farb-Dungeon gibt es keine
+DIRECT_ONLY = (7, 0)
+
+
 def _barred(blocks):
     """Dungeon -> Blöcke, die dort nicht hineindürfen.
-    Farb-Dungeon und D7: keine Blöcke mit Seitenansicht (D7 lädt dafür andere Kacheln, im Farb-Dungeon gibt es keine) und
-    keine Räume mit Miniboss-Portal.
+    Farb-Dungeon und D7: keine Blöcke, an denen eine Seitenansicht fest hängt (DIRECT_ONLY). Einzelne Treppen schon, im Farb-Dungeon
+    nur die aus D7. Dazu
+    im Farb-Dungeon keine Räume mit Miniboss-Portal.
     Farb-Dungeon: keine Schalterblöcke (in 304 steht ein Kristallschalter, den die Logik nicht als Schalter zählt).
     D7: keine Räume, in denen die Kugel falsch aussähe oder in tiefem Wasser oder Lava verschwinden könnte."""
     result = {0: set(), 7: set()}
@@ -384,10 +391,13 @@ def _barred(blocks):
     for b, names in blocks.members.items():
         present = set(names)
         units = [blocks.units[n] for n in names]
-        if any(sv[2] in present for sv in blocks.sideviews) or blocks.ends.get(b) or \
-                any(gname(un.src, p[0][0]) in present for un in units for p in SOURCES[un.src].PORTALS):
+        if any(sv[2] in present for sv in blocks.sideviews) or any(e[2] == "K" for e in blocks.ends.get(b, ())):
             result[0].add(b)
             result[7].add(b)
+        if any(e[1].dungeon != 7 for e in blocks.ends.get(b, ())):
+            result[0].add(b)
+        if any(gname(un.src, p[0][0]) in present for un in units for p in SOURCES[un.src].PORTALS):
+            result[0].add(b)
         if any(isinstance(r, str) and r.startswith("PEGS") for un in units for e in un.u["inner"] for r in e[2:]):
             result[0].add(b)
         if any(un.rooms & (NO_BALL_SPRITE | NO_BALL_WATER) or un.orig in pres for un in units):
@@ -459,18 +469,27 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
             assign[b] = rnd.choice(partners[b])
 
     # Je Dungeon aufsummiert: Seiten-Überschuss (4), umwandelbare Ausgänge (4), Räume, Schlüsselblöcke, Item-Plätze,
-    # Räume mit Schalterblöcken, Räume mit Kristallschalter, Seitenansicht-Räume, Treppen-Enden ("Gemischt": je Ende
-    # kommt ein Seitenansicht-Raum mit, je zwei Enden eine Sektion)
+    # Räume mit Schalterblöcken, Räume mit Kristallschalter, Seitenansicht-Räume, Treppen-Enden ("Gemischt": je zwei Enden
+    # kommt eine Sektion mit zwei Räumen mit oder eine der direkten Verbindungen)
     def block_row(b):
         ends = len(blocks.ends.get(b, ()))
         return vec[b] + info[b][1] + [size[b], info[b][0], info[b][2], info[b][3], info[b][4],
-                                      sum(len(sv[1]) for sv in blocks.sideviews_of(b)) + ends, ends]
+                                      sum(len(sv[1]) for sv in blocks.sideviews_of(b)), ends]
     row = {b: block_row(b) for b in blocks.members}
 
     row = {b: tuple(r) for b, r in row.items()}
     extra_keys = {d: _extra_keys(d) for d in hosts}
     spot_reserve, door_reserve = (GROUPED_SPOT_RESERVE, GROUPED_DOOR_RESERVE) if group else (SPOT_RESERVE, DOOR_RESERVE)
     key_doors = {d: [_key_doors(d, n) for n in range(80)] for d in hosts}   # nach Zahl der Schlüsselblöcke
+
+    # Direkte Verbindungen gibt es nur in der Gruppe von D7 (ohne Gruppen überall)
+    direct_ok = {d: _MIXED is not None and (not group or 7 in group[d]) for d in hosts}
+    n_direct = len(sidescroll.DIRECT)
+
+    def direct_need(d, agg):
+        """So viele direkte Verbindungen braucht der Dungeon, damit die Raumzahl aufgeht (nur Dungeons in places)"""
+        n, side, ends = agg[8], agg[13], agg[14]
+        return ends // 2 if d in DIRECT_ONLY else (n + side + ends - places[d]) // 2
 
     def host_cost(d, agg):
         v0, v1, v2, v3, up, down, left, right, n, locks, spots, pegs, switches, side, ends = agg
@@ -488,7 +507,12 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
         if pegs and not switches:
             short += 2
         if d in places:
-            short += abs(n + side - places[d])
+            most = 2 * min(n_direct, ends // 2) if direct_ok[d] else 0
+            if d in DIRECT_ONLY:
+                short += abs(n + side - places[d]) + (ends - most if ends > most else 0)
+            else:
+                more = n + side + ends - places[d]   # so viele Räume zu viel, wenn jede Verbindung eine Sektion ist
+                short += -more if more < 0 else more % 2 if more <= most else more - most
         short += ends % 2   # "Gemischt": Treppen-Enden gehen paarweise auf
         cost = 10 * (abs(v0) + abs(v1) + abs(v2) + abs(v3)) + 5 * short
         if n < lo[d]:
@@ -546,7 +570,16 @@ def _distribute(blocks, rnd, iters=DISTRIBUTE_ITERS, group=None):
         return False
 
     parts = sorted({tuple(p) for p in group.values()}) if group else [tuple(hosts)]
-    return assign if all(anneal(part) for part in parts) else None
+    if not all(anneal(part) for part in parts):
+        return None
+    blocks.direct = {}
+    if _MIXED is not None:
+        blocks.direct = {d: direct_need(d, agg[d]) for d in places}
+        rest = n_direct - sum(blocks.direct.values())
+        others = sum(agg[d][14] // 2 for d in hosts if d not in places and direct_ok[d])
+        if not 0 <= rest <= others:
+            return None
+    return assign
 
 
 def _place(blocks, assign, rnd, free=None):
@@ -616,36 +649,68 @@ _SV_POS = {0x118: (5, 0), 0x11A: (5, 1), 0x13A: (3, 3), 0x13C: (3, 4), 0x13E: (3
 def _pair(blocks, assign, rnd, group=None):
     """Sidescroller Shuffle "Gemischt": In jedem Dungeon die Treppen-Enden zu Paaren verbinden und jedem Paar eine
     Sektion aus dem Pool aller Dungeons (group: nur denen seiner Gruppe) geben. Die erste Treppe eines Paars führt ins linke Ende.
+    Dazu kommen die fünf direkten Verbindungen (sidescroll.DIRECT, Sektionen ohne Räume): blocks.direct sagt, wie viele davon D7, D8 und
+    der Farb-Dungeon brauchen (_distribute), der Rest landet irgendwo in den übrigen Dungeons (group: in der Gruppe von D7).
     Ergebnis: ([(Dungeon, (Sektion, Seite), (Sektion, Seite), Sektion)], {Dungeon: [cells]}, {Dungeon: [feste Verbindungen]})"""
     by_host = {}
     for b, ends in sorted(blocks.ends.items(), key=lambda kv: str(kv[0])):
         by_host.setdefault(assign[b], []).extend(ends)
     pool = _MIXED.pool()
     rnd.shuffle(pool)
+    direct = list(sidescroll.DIRECT)
+    rnd.shuffle(direct)
+    stair = lambda e: (e[1].dungeon,) + (e[1].stair_l if e[2] == "L" else e[1].stair_r)
     pairs, free, links, connector = [], {}, {}, None
+    todo = []   # [Dungeon, Ende, Ende, direkt?]
     for d in sorted(by_host):
         ends = by_host[d]
         assert len(ends) % 2 == 0, f"D{d}: ungerade Anzahl Treppen"
         basement = next((e for e in ends if e[2] == "K"), None)
         if basement is not None:   # Verbinder unter dem D1-Bossraum: an irgendeine Treppe außer seiner eigenen (10B)
-            others = [e for e in ends if e[1] is not basement[1]]
+            # Von dort gibt es kein Zurück: nur Treppen, von denen man in jeder Stellung der Schalterblöcke weg kommt
+            others = [e for e in ends if e[1] is not basement[1] and sidescroll.stair_ways(stair(e))[1] == {0, 1}]
             if not others:
                 return None
             exit_ = rnd.choice(others)
             ends = [e for e in ends if e is not basement and e is not exit_]
             connector = exit_[1:]
             links.setdefault(d, []).append((basement[0], exit_[0], None, None))
-        for _ in range(50):   # möglichst keine Sektion, deren beide Enden im selben Raum herauskommen
+        for n in range(100):   # möglichst keine Sektion, deren beide Enden im selben Raum herauskommen
             rnd.shuffle(ends)
-            if all(ends[i][0][0] != ends[i + 1][0][0] for i in range(0, len(ends), 2)):
+            two = [(ends[i], ends[i + 1]) for i in range(0, len(ends), 2)]
+            if all(sidescroll.pair_ok(stair(a), stair(b)) and (a[0][0] != b[0][0] or n > 50) for a, b in two):
                 break
-        for i in range(0, len(ends), 2):
-            (area_a, sa, ea), (area_b, sb, eb) = ends[i], ends[i + 1]
-            sec = pool.pop() if group is None else pool.pop(max(n for n, s in enumerate(pool) if s.dungeon in group[d]))
-            pairs.append((d, (sa, ea), (sb, eb), sec))
+        else:
+            return None
+        todo += [[d, a, b, False] for a, b in two]
+    # Direkte Verbindungen verteilen
+    rest = len(direct) - sum(blocks.direct.values())
+    for d, count in blocks.direct.items():
+        for t in rnd.sample([t for t in todo if t[0] == d], count):
+            t[3] = True
+    for t in rnd.sample([t for t in todo if t[0] not in blocks.direct and (group is None or 7 in group[t[0]])], rest):
+        t[3] = True
+    # Treppe, von der man je nach Stellung nicht mehr weg kommt (202): hinüber ohne Items, also direkt oder durch eine Sektion ohne Bedingung
+    todo.sort(key=lambda t: not any(sidescroll.trap(stair(e)) for e in t[1:3]))
+    for t in todo:
+        d, a, b, is_direct = t
+        if is_direct:
+            sec = direct.pop()
+        else:
+            some = [s for s in pool if group is None or s.dungeon in group[d]]
+            if any(sidescroll.trap(stair(e)) for e in (a, b)):
+                ways = [(s, x, y) for s in some for x, y in ((a, b), (b, a))
+                        if not (sidescroll.trap(stair(x)) and s.l_to_r) and not (sidescroll.trap(stair(y)) and s.r_to_l)]
+                if not ways:
+                    return None
+                sec, a, b = rnd.choice(ways)
+            else:
+                sec = some[-1]
+            pool.remove(sec)
             free.setdefault(d, []).append({(0, 0): sec.left, (1, 0): sec.right})
-            links.setdefault(d, []).append((area_a, area_b, sec.l_to_r, sec.r_to_l))
-    assert not pool
+        pairs.append((d, a[1:], b[1:], sec))
+        links.setdefault(d, []).append((a[0], b[0], sec.l_to_r, sec.r_to_l))
+    assert not pool and not direct
     return pairs, free, links, connector
 
 
@@ -732,8 +797,11 @@ def _merge(host, units, names, unit_pos, extra_links=()):
         door = _PRE[pre_units[pre[0]]][1]
         _, _, (bu, ba), back, _ = _PRE[host]
         out.FIXED_LINKS.append(((pre[0], door), (gname(host, bu), ba), "NIGHTMARE", back))
+    out.STAIR_HOLE = any(getattr(SOURCES[units[n].src], "STAIR_HOLE", False) for n in names if n == "21A")
     if hasattr(base, "ROUTES"):   # D7: Wege ohne Etagenwechsel (Kugel, Drei Gleiche); diese Räume bleiben dort
         out.ROUTES, out.DROPS = base.ROUTES, base.DROPS
+        out.ALT_ROOMS = base.ALT_ROOMS
+        out.GATE = (gname(host, base.GATE[0]),) + base.GATE[1:]
     out.PEG_STATES = bool(out.SWITCHES) or any(
         isinstance(r, str) and r.startswith("PEGS")
         for n in names for e in out.UNITS[n]["inner"] for r in e[2:])
@@ -826,6 +894,11 @@ def generate(rnd, attempts=400, sources=None, sideview=None, mixed=None, dropdow
         SOURCES = dropdown.split_sources(SOURCES, mixed is not None)
     if mixed is not None:
         mixed.with_connector = dropdowns
+        # Treppen von D7: kommen zu allen anderen (_pair)
+        mixed.free7 = True
+        data = SimpleNamespace(**{k: v for k, v in vars(SOURCES[7]).items() if not k.startswith("_")})
+        data.FIXED_LINKS = [fl for fl in data.FIXED_LINKS if fl[0][1] != "treppe" or fl[1][1] != "treppe"]
+        SOURCES = {**SOURCES, 7: data}
     SIDEVIEW = sideview or SIDEVIEW
     if connector:   # 11A/11B hängt nur noch am Bossraum
         SIDEVIEW = {**SIDEVIEW, 1: [(cells, (0x106,) if 0x106 in rooms else rooms) for cells, rooms in SIDEVIEW[1]]}
@@ -875,8 +948,8 @@ def _generate(rnd, attempts, dropdowns=False, grouped=False):
                     data.BOSS_HOLES = True   # die Löcher im Bossraum führen bei jedem Boss in den Verbinder
                     if connector is not None:
                         data.SQ_AREAS.append(("D1_bossweg", "basement"))
-                # Instrumente-Räume gemischt: öfter versuchen (der Teil hinter dem Boss schränkt ein), außer in D7, das ist langsam und nicht betroffen
-                lay = L.generate_data(rnd, data, d, attempts=130 if hasattr(data, "BOSS_EXIT") else 60)
+                # Instrumente-Räume gemischt: öfter versuchen (der Teil hinter dem Boss schränkt ein)
+                lay = L.generate_data(rnd, data, d, attempts=130 if hasattr(data, "BOSS_EXIT") else 50)
                 lay.full = plan
                 layouts[d] = lay
         except L.DoorShuffleFailed:

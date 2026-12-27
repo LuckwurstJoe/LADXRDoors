@@ -2,7 +2,8 @@
 
 Die Räume bleiben in ihrem Dungeon und an ihrer Rasterposition. Nur die festen Verbindungen ändern sich, immer innerhalb des Dungeons:
 - sidescrollers (sidescroll.py): "dungeon" = die 2D-Sektionen unter den Treppen tauschen, "mixed" = jede Treppe kann über jede
-  Sektion zu jeder anderen Treppe führen. D1 und D3 haben nur ein Treppenpaar, D7 und der Farb-Dungeon keins.
+  Sektion zu jeder anderen Treppe führen. D1 und D3 haben nur ein Treppenpaar, der Farb-Dungeon keins.
+  D7 hat keine Sektionen, bei "mixed" werden seine fünf direkten Treppen untereinander neu verbunden.
 - dropdowns (dropdown.py): Die Löcher von D7 2F landen an zufälligen Stellen in D7 1F und 2F, die Löcher im D1-Bossraum führen bei
   jedem Boss in den 2D-Verbinder. Sind auch die Treppen gemischt, kommt der an einer beliebigen anderen Treppe von D1 heraus.
 
@@ -14,7 +15,8 @@ from . import layout as L
 from . import bossdoor, dropdown, sidescroll
 from .full import PRE_RENAME
 
-TRIES = 60      # so oft neue Ziele für Treppen und Löcher würfeln ...
+TRIES = 200     # so oft neue Ziele für Treppen und Löcher würfeln ...
+ATTEMPTS_D7 = 10   # D7 rechnet am längsten: bald neue Treppenpaare und Löcher
 ATTEMPTS = 150  # ... und je Mal so viele Layouts versuchen
 
 
@@ -69,11 +71,15 @@ def generate(rnd, plan, dropdowns, instruments):
     plan.with_connector = mixed and dropdowns
     result = {}
     for d, data in base_data(plan, dropdowns, instruments).items():
-        for _ in range(TRIES):
+        for attempt in range(TRIES):
+            if d == 7 and mixed and attempt:   # auch die Treppenpaare neu würfeln
+                plan.stairs7 = sidescroll.pair_stairs(rnd)
+                data = base_data(plan, dropdowns, instruments)[7]
             pairs, connector = _pair(rnd, d, d == 1 and dropdowns) if mixed else ([], None)
             holes = dropdown.assign(rnd, d, data.UNITS, data.UNITS, lambda src, un: un) if d == 7 and dropdowns else []
             try:
-                lay = L.generate_data(rnd, finish(data, d, pairs, connector, holes, dropdowns), d, attempts=ATTEMPTS)
+                lay = L.generate_data(rnd, finish(data, d, pairs, connector, holes, dropdowns), d,
+                                      attempts=ATTEMPTS_D7 if d == 7 else ATTEMPTS)
             except L.DoorShuffleFailed:
                 continue
             break

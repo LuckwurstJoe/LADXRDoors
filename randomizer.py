@@ -19,6 +19,12 @@ import worldSetup
 from settings import Settings
 from utils import Error
 
+FILL_ATTEMPTS = 3
+
+
+class WorldError(Error):
+    """Die Welt selbst geht nicht auf, andere Items helfen nicht"""
+
 
 class Randomizer:
     def __init__(self, args: argparse.Namespace, settings: Settings, *, seed: Optional[bytes] = None) -> None:
@@ -44,6 +50,35 @@ class Randomizer:
             if settings.entranceshuffle not in ("split", "mixed", "wild", "chaos", "insane", "madness") or len(self.__logic.iteminfo_list) == sum(itempool.ItemPool(self.__logic, settings, self.rnd, self.plan != None).toDict().values()):
                 break
 
+        # Geht die Item-Verteilung nicht auf, bei Door Shuffle nur die Items neu verteilen: Das Layout ist der teure Teil.
+        # Erst nach FILL_ATTEMPTS Versuchen eine neue Welt (main.py). Ohne Door Shuffle wie im Original: ein Versuch.
+        attempts = FILL_ATTEMPTS if world_setup.door_layouts else 1
+        for attempt in range(1, attempts + 1):
+            try:
+                self.__placeItems(args, settings)
+                break
+            except Error as e:
+                if attempt == attempts or isinstance(e, WorldError):
+                    raise
+                self.__logic = logic.main.Logic(settings, world_setup=world_setup)
+
+        if args.input_filename != "SKIP_ROM_GENERATION":
+            rom = generator.generateRom(args, settings, self.seed, self.__logic, rnd=self.rnd)
+            filename = args.output_filename
+            if filename is None:
+                filename = "LADXR_%s.gbc" % (binascii.hexlify(self.seed).decode("ascii").upper())
+            rom.save(filename, name="LADXR")
+
+        if (args.spoilerformat != "none" or args.log_directory) and not settings.race:
+            log = spoilerLog.SpoilerLog(settings, args, rom, door_layouts=self.__logic.world_setup.door_layouts)
+            if args.log_directory:
+                filename = "LADXR_%s_%s.json" % (datetime.now().strftime("%Y-%m-%d_%H-%M-%S"), log.seed)
+                log_path = os.path.join(args.log_directory, filename)
+                log.outputJson(log_path)
+            if args.spoilerformat != "none":
+                log.output(args.spoiler_filename)
+
+    def __placeItems(self, args: argparse.Namespace, settings: Settings) -> None:
         # Door Shuffle "Full": Gebiet der Checks (Hinweise, Spoiler-Log) nach dem Dungeon, in dem der Raum jetzt liegt
         import doorshuffle.full
         doorshuffle.full.fix_metadata(self.__logic.world_setup.door_layouts, self.__logic.iteminfo_list)
@@ -64,22 +99,6 @@ class Randomizer:
             if count > 0:
                 item_placer.addItem(item, count)
         item_placer.run(self.rnd)
-
-        if args.input_filename != "SKIP_ROM_GENERATION":
-            rom = generator.generateRom(args, settings, self.seed, self.__logic, rnd=self.rnd)
-            filename = args.output_filename
-            if filename is None:
-                filename = "LADXR_%s.gbc" % (binascii.hexlify(self.seed).decode("ascii").upper())
-            rom.save(filename, name="LADXR")
-
-        if (args.spoilerformat != "none" or args.log_directory) and not settings.race:
-            log = spoilerLog.SpoilerLog(settings, args, rom, door_layouts=self.__logic.world_setup.door_layouts)
-            if args.log_directory:
-                filename = "LADXR_%s_%s.json" % (datetime.now().strftime("%Y-%m-%d_%H-%M-%S"), log.seed)
-                log_path = os.path.join(args.log_directory, filename)
-                log.outputJson(log_path)
-            if args.spoilerformat != "none":
-                log.output(args.spoiler_filename)
 
     def readItemPool(self, settings: Settings, item_placer: "ItemPlacer") -> Dict[str, int]:
         item_pool = {}
@@ -203,7 +222,7 @@ class RandomItemPlacer(ItemPlacer):
         assert sum(self._item_pool.values()) == len(self._spots), "%d != %d" % (sum(self._item_pool.values()), len(self._spots))
         if not self.logicStillValid():
             # z.B. Entrance Randomizer: ein Gebiet ist mit allen Items nicht erreichbar -> neu würfeln statt Abbruch
-            raise Error("Sanity check failed: not all locations accessible")
+            raise WorldError("Sanity check failed: not all locations accessible")
 
         # Place keys that are restricted to their dungeon first to avoid running out of valid spots
         dungeon_keys = []

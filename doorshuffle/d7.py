@@ -1,9 +1,9 @@
 # Door-Shuffle-Daten für D7 (Eagle's Tower). Erzeugt mit /home/claude/d7/build.py aus der ROM und den Raumangaben.
-# Gemischt: alle Ausgänge in 1F und 2F; 3F, 4F und Bossweg bleiben im Original.
+# Gemischt: alle Ausgänge in 1F, 2F und 3F. Die vier Räume in der Mitte von 3F bleiben als Block, samt 4F und Bossweg.
 # Kugelweg: siehe BALL und layout._ball_reach (von 216 zu jeder Säule nur über Türen, ohne Treppe/Loch).
 DUNGEON = 6
 KEYS = 3
-FIXED_LOCKS = 2     # Schlüsselblock 21E, Schlüsseltür 3F (fest)
+FIXED_LOCKS = 2     # Schlüsselblöcke 21E und 221
 MAX_KEY_DOORS = 1
 PEG_STATES = True
 ALL_CONNECTED = True
@@ -160,17 +160,62 @@ UNITS = {
         areas=['e1', 'e2', 'e3', 'e4', 'up0'],
         inner=[("e1", "up0", None, None), ("e3", "up0", None, None), ("e2", "e4", 'PEGS0', 'PEGS1'), ("e2", "up0", 'LOCK', 'PEGS1'), ("e4", "up0", 'LOCK', None)],
         checks=[], notes=[]),
-    "oben": dict(fixed=(4, 0), pos=(4, 0), cells={(3, 0): 0x2E8, (1, 1): 0x22B, (2, 1): 0x22C, (3, 1): 0x2F8, (1, 2): 0x22D, (2, 2): 0x22E, (1, 4): 0x21F, (2, 4): 0x220, (0, 5): 0x221, (1, 5): 0x222, (2, 5): 0x223, (3, 5): 0x224, (0, 6): 0x225, (1, 6): 0x226, (2, 6): 0x227, (3, 6): 0x228, (1, 7): 0x229, (2, 7): 0x22A},
-        slots=[],
-        areas=['ankunft', 'pre', 'mb', 'nach_mb', 'backdoor', 'post', 'post_conv', 'bosstreppe', 'boss', 'instrument'],
-        inner=[("ankunft", "pre", None, None), ("ankunft", "post", 'COLLAPSE', None), ("pre", "mb", None, False), ("mb", "pre", 'MINIBOSS', None), ("mb", "nach_mb", 'MINIBOSS', None), ("pre", "backdoor", 'LOCK', 'LOCK'), ("post", "post_conv", 'NIGHTMARE', 'NIGHTMARE'), ("post_conv", "bosstreppe", 'HOOKSHOT', None), ("bosstreppe", "boss", None, None), ("boss", "instrument", 'BOSS', None)],
-        checks=[("nach_mb", "chest", 0x224, None), ("post_conv", "chest", 0x220, 'BRACELET'), ("boss", "heart", 0x223, 'BOSS'), ("instrument", "instrument", 0x22C, None)], notes=['3F, 4F und Bossweg fest wie im Original (Einsturz nach den vier Säulen)']),
+    # 3F, die acht Räume um die Mitte. Klapptüren ohne Ereignis im Raum (21F, 225, 229, 22A) stehen immer offen
+    "21F": dict(pos=(5, 4), cells={(0, 0): 0x21F},
+        slots=[("21F.U", (0, 0), "U", "opening", [4], "e1"), ("21F.R", (0, 0), "R", "shutter", [2], "e1")],
+        areas=['e1'],
+        inner=[],
+        checks=[], notes=[]),
+    "220": dict(pos=(6, 4), cells={(0, 0): 0x220},
+        slots=[("220.L", (0, 0), "L", "door", [2], "e1")],
+        areas=['e1'],
+        inner=[],
+        checks=[("e1", "chest", 0x220, 'BRACELET')], notes=[]),   # Pferdeköpfe, Truhe
+    "221": dict(pos=(4, 5), cells={(0, 0): 0x221},
+        slots=[("221.U1", (0, 0), "U", "opening", [3], "e1"), ("221.U2", (0, 0), "U", "door", [6], "e2"), ("221.R", (0, 0), "R", "opening", [3], "e3")],
+        areas=['e1', 'e2', 'e3', 'links'],
+        inner=[("e1", "links", 'LOCK', 'LOCK'), ("links", "e2", 'PEGS1', 'PEGS1'), ("e3", "links", None, 'PEGS1'), ("e3", "e2", None, 'PEGS1')],
+        checks=[], notes=[]),   # Schlüsselblock vor U1; rechts oben kommt man auf den Schalterblöcken an
+    "224": dict(pos=(7, 5), cells={(0, 0): 0x224},
+        slots=[("224.U", (0, 0), "U", "door", [7], "e1")],
+        areas=['e1'],
+        inner=[],
+        checks=[("e1", "chest", 0x224, None)], notes=[]),   # Kristallschalter, Truhe (zwei Blöcke zusammenschieben)
+    "225": dict(pos=(4, 6), cells={(0, 0): 0x225},
+        slots=[("225.O1", (0, 0), "O", "opening", [3], "e1"), ("225.O2", (0, 0), "O", "shutter", [6], "e1"), ("225.R", (0, 0), "R", "opening", [3], "e2")],
+        areas=['e1', 'e2'],
+        inner=[("e2", "e1", None, 'PEGS0')],
+        checks=[], notes=[]),
+    "228": dict(pos=(7, 6), cells={(0, 0): 0x228},
+        slots=[("228.O", (0, 0), "O", "shutter", [7], "o"), ("228.L", (0, 0), "L", "shutter", [2], "l")],
+        areas=['mb', 'o', 'l'],
+        inner=[("mb", "o", 'MINIBOSS', None), ("mb", "l", 'MINIBOSS', None)],
+        checks=[], notes=[]),   # Miniboss, Portal zum Eingang
+    "229": dict(pos=(5, 7), cells={(0, 0): 0x229},
+        slots=[("229.O1", (0, 0), "O", "opening", [1], "e1"), ("229.O2", (0, 0), "O", "opening", [6], "e2"), ("229.R", (0, 0), "R", "shutter", [4], "mitte")],
+        areas=['e1', 'e2', 'mitte'],
+        inner=[("e1", "mitte", None, None), ("e2", "mitte", None, 'PEGS1')],
+        checks=[], notes=[]),   # O1: Schiebeblock direkt darunter, geht von beiden Seiten weg (nicht mit der Kugel in der Hand)
+    "22A": dict(pos=(6, 7), cells={(0, 0): 0x22A},
+        slots=[("22A.O", (0, 0), "O", "opening", [3], "e1"), ("22A.L", (0, 0), "L", "shutter", [4], "e1")],
+        areas=['e1', 'treppe'],
+        inner=[("treppe", "e1", 'PEGS0', 'PEGS0')],
+        checks=[], notes=[]),   # Treppe hinter Schalterblöcken
+    # Mitte von 3F: fester Block. Der Einsturz tauscht 222/223/226/227 gegen 22B/22C/22D/22E, die Ausgänge bleiben an denselben Stellen (ALT_ROOMS).
+    # n = 22B links (hinter der Nightmare-Tür), m = 22D/22E unten, erst nach dem Einsturz. l, u1, u2, r: Ausgänge von 226/22D und 227/22E.
+    # Die Löcher in 222, 226 und 227 zählen nicht, nach dem Einsturz sind sie weg.
+    "mitte": dict(fixed=(4, 0), pos=(4, 0), cells={(1, 5): 0x222, (2, 5): 0x223, (1, 6): 0x226, (2, 6): 0x227, (1, 1): 0x22B, (2, 1): 0x22C, (1, 2): 0x22D, (2, 2): 0x22E, (3, 0): 0x2E8, (3, 1): 0x2F8},
+        slots=[("222.O", (1, 5), "O", "opening", [4], "n"), ("222.L", (1, 5), "L", "opening", [3], "n_links"), ("226.L", (1, 6), "L", "opening", [3], "l"), ("226.U1", (1, 6), "U", "opening", [1], "u1"), ("226.U2", (1, 6), "U", "opening", [6], "u2"), ("227.R", (2, 6), "R", "shutter", [2], "r"), ("227.U", (2, 6), "U", "opening", [3], "r")],
+        areas=['n', 'n_links', 'l', 'u1', 'u2', 'r', 'm', 'bosstreppe', 'boss', 'instrument'],
+        inner=[("n_links", "n", None, 'PEGS1'), ("l", "u1", None, 'PEGS0'), ("l", "u2", 'PEGS1', 'PEGS0'), ("u2", "u1", 'PEGS0', False), ("l", "m", 'COLLAPSE', 'PEGS0'), ("u1", "m", 'COLLAPSE', None), ("u2", "m", 'COLLAPSE', 'PEGS1'), ("r", "m", 'COLLAPSE', None), ("m", "n", 'NIGHTMARE', 'NIGHTMARE'), ("n", "bosstreppe", 'HOOKSHOT', None), ("bosstreppe", "boss", None, None), ("boss", "instrument", 'BOSS', None)],
+        checks=[("boss", "heart", 0x223, 'BOSS'), ("instrument", "instrument", 0x22C, None)], notes=[]),
 }
 ENTRANCE = ("20E", "eingang")
 # Keine Bombenwand: Die Bombenwand sitzt eine halbe Kachel höher als der Durchgang zwischen den beiden Blöcken, die der
 # Hebel nur kurz aufzieht. Von dort ist der Ausgang kaum zu schaffen, mit der Kugel gar nicht.
 NO_BOMB = {"216.L"}
-WIDTHS = {'201.U1': 1, '201.U2': 3, '201.R1': 1, '201.R2': 4, '202.U1': 1, '202.U2': 1, '202.L1': 1, '202.L2': 4, '202.R': 1, '203.L': 1, '203.R1': 1, '203.R2': 4, '204.U2': 1, '204.U3': 1, '204.L1': 1, '204.L2': 4, '205.O1': 1, '205.O2': 3, '205.U1': 1, '205.U2': 3, '205.R1': 1, '205.R2': 1, '206.O1': 1, '206.O2': 1, '206.U1': 1, '206.U2': 1, '206.U3': 1, '206.L1': 1, '206.L2': 1, '206.R1': 1, '206.R2': 1, '206.R3': 1, '207.U1': 3, '207.L1': 1, '207.L2': 1, '207.L3': 1, '207.R1': 1, '207.R2': 1, '208.O2': 1, '208.O3': 1, '208.U': 1, '208.L1': 1, '208.L2': 1, '209.O1': 1, '209.O2': 3, '209.U1': 1, '209.U2': 6, '209.R': 1, '20A.O1': 1, '20A.O2': 1, '20A.O3': 1, '20A.L': 1, '20B.O1': 3, '20C.O': 1, '20C.U3': 1, '20D.O1': 1, '20D.O2': 6, '20D.R': 3, '20E.L': 3, '20E.R': 3, '20F.L': 3, '20F.R1': 3, '20F.R2': 1, '210.O3': 1, '210.L1': 3, '210.L2': 1, '211.U1': 1, '211.U2': 1, '214.O1': 1, '214.O2': 1, '214.U': 1, '214.R': 1, '215.L': 1, '216.U': 1, '217.U': 1, '217.R': 6, '218.O': 1, '218.U1': 1, '218.L': 6, '219.U1': 1, '219.U2': 1, '219.R': 5, '21A.O': 1, '21A.U1': 1, '21A.U2': 1, '21A.L': 5, '21B.O': 1, '21B.R': 1, '21C.O1': 1, '21C.L': 1, '21C.R': 1, '21D.O1': 1, '21D.O2': 1, '21D.L': 1, '21E.O1': 1, '21E.O2': 1}
+WIDTHS = {'201.U1': 1, '201.U2': 3, '201.R1': 1, '201.R2': 4, '202.U1': 1, '202.U2': 1, '202.L1': 1, '202.L2': 4, '202.R': 1, '203.L': 1, '203.R1': 1, '203.R2': 4, '204.U2': 1, '204.U3': 1, '204.L1': 1, '204.L2': 4, '205.O1': 1, '205.O2': 3, '205.U1': 1, '205.U2': 3, '205.R1': 1, '205.R2': 1, '206.O1': 1, '206.O2': 1, '206.U1': 1, '206.U2': 1, '206.U3': 1, '206.L1': 1, '206.L2': 1, '206.R1': 1, '206.R2': 1, '206.R3': 1, '207.U1': 3, '207.L1': 1, '207.L2': 1, '207.L3': 1, '207.R1': 1, '207.R2': 1, '208.O2': 1, '208.O3': 1, '208.U': 1, '208.L1': 1, '208.L2': 1, '209.O1': 1, '209.O2': 3, '209.U1': 1, '209.U2': 6, '209.R': 1, '20A.O1': 1, '20A.O2': 1, '20A.O3': 1, '20A.L': 1, '20B.O1': 3, '20C.O': 1, '20C.U3': 1, '20D.O1': 1, '20D.O2': 6, '20D.R': 3, '20E.L': 3, '20E.R': 3, '20F.L': 3, '20F.R1': 3, '20F.R2': 1, '210.O3': 1, '210.L1': 3, '210.L2': 1, '211.U1': 1, '211.U2': 1, '214.O1': 1, '214.O2': 1, '214.U': 1, '214.R': 1, '215.L': 1, '216.U': 1, '217.U': 1, '217.R': 6, '218.O': 1, '218.U1': 1, '218.L': 6, '219.U1': 1, '219.U2': 1, '219.R': 5, '21A.O': 1, '21A.U1': 1, '21A.U2': 1, '21A.L': 5, '21B.O': 1, '21B.R': 1, '21C.O1': 1, '21C.L': 1, '21C.R': 1, '21D.O1': 1, '21D.O2': 1, '21D.L': 1, '21E.O1': 1, '21E.O2': 1,
+          '221.U1': 1, '221.R': 1, '225.O1': 1, '225.R': 1, '229.O1': 1, '229.O2': 1, '22A.O': 1, '222.L': 1, '226.L': 1, '226.U1': 1, '226.U2': 1, '227.U': 1}
 WATER_SLOTS = []
 # Schmale Eingänge ganz am Bildschirmrand, daneben Mauer, Statue oder Kante: Link muss genau auf der Kachel ankommen. Eine halbe
 # Kachel weiter innen (sonst üblich, siehe patches/doorShuffle.py) rutscht er ins Hindernis oder fällt hinunter.
@@ -183,7 +228,7 @@ FIXED_LINKS = [   # Treppen und Löcher (Löcher nur hinunter)
     (('203', 'treppe'), ('212', 'treppe'), None, None),
     (('209', 'treppe'), ('217', 'treppe'), None, None),
     (('20C', 'treppe'), ('21A', 'treppe'), None, None),
-    (('21D', 'treppe'), ('oben', 'ankunft'), None, None),
+    (('21D', 'treppe'), ('22A', 'treppe'), None, None),
     (('214', 'loch1'), ('206', 'von214_1'), None, False),
     (('214', 'loch2'), ('206', 'von214_2'), None, False),
     (('215', 'loch1'), ('207', 'von215_1'), None, False),
@@ -215,9 +260,13 @@ FIXED_LINKS = [   # Treppen und Löcher (Löcher nur hinunter)
     (('21C', 'loch1'), ('20E', 'von21C_1'), None, False),
     (('213', 'loch1'), ('205', 'von213_1'), None, False),
 ]
-PORTALS = [(("oben", "mb"), ("20E", "eingang"), "MINIBOSS")]
-REQUIRED_AREAS = {"oben": ["mb", "boss", "instrument"]}
-SWITCHES = [("208", "schalter"), ("21A", "schalter"), ("21D", "schalter")]   # Kristallschalter
+PORTALS = [(("228", "mb"), ("20E", "eingang"), "MINIBOSS")]
+REQUIRED_AREAS = {"228": ["mb"], "mitte": ["m", "boss", "instrument"]}
+ALT_ROOMS = {0x222: 0x22B, 0x226: 0x22D, 0x227: 0x22E}   # nach dem Einsturz an derselben Stelle
+# Was an diesen Ausgängen hängt, liegt hinter der Nightmare-Tür: Es führt nirgendwo anders hin, sonst käme man ohne den Nightmare Key
+# zur Treppe vor dem Boss (layout._behind_gate)
+GATE = ("mitte", "n", ("222.O", "222.L"))
+SWITCHES = [("208", "schalter"), ("21A", "schalter"), ("21D", "schalter"), ("224", "e1")]   # Kristallschalter
 # Wege ohne Etagenwechsel (nur Türen, keine Treppe/kein Loch), siehe layout._route_reach.
 # Eisenkugel: mit der Kugel in der Hand gehen keine Items; man kann sie aber werfen (über Grube/Stacheln) und mit
 # Feder folgen. Ablegen geht (das Spiel merkt sich Raum und Position), umschalten also auch über Treppen.
@@ -225,7 +274,7 @@ SWITCHES = [("208", "schalter"), ("21A", "schalter"), ("21D", "schalter")]   # K
 # max_doors: Das Spiel merkt sich nur 6 Räume (01:5F02). Beim sechsten anderen Raum erscheinen die Gegner wieder, also
 # höchstens 5 Räume dazwischen = 6 Übergänge bis zurück in 21C.
 # Hinunterspringen (Kante, Absatz): mit der Kugel in der Hand nicht möglich
-DROPS = [('201', 'up0', 'e2'), ('201', 'up0', 'e4'), ('201', 'e3', 'e2'), ('201', 'e3', 'e4'), ('202', 'up0', 'e1'), ('202', 'up0', 'e2'), ('202', 'up0', 'e4'), ('202', 'up0', 'treppe'), ('203', 'up0', 'e3'), ('203', 'up0', 'treppe'), ('204', 'up0', 'e1'), ('204', 'up0', 'e2'), ('204', 'up0', 'e5'), ('204', 'up1', 'e1'), ('204', 'up1', 'e2'), ('204', 'up1', 'e5'), ('205', 'up0', 'e2'), ('205', 'up0', 'e4'), ('205', 'up0', 'e5'), ('206', 'e10', 'e4'), ('206', 'e10', 'e9'), ('206', 'e5', 'e4'), ('206', 'e5', 'e9'), ('207', 'up0', 'e2'), ('208', 'up0', 'e1'), ('209', 'up0', 'e2'), ('209', 'up0', 'e4'), ('209', 'up0', 'e5'), ('209', 'up0', 'treppe'), ('209', 'up0', 'truhe'), ('20A', 'e1', 'e2'), ('20A', 'e1', 'e6'), ('20A', 'e4', 'e2'), ('20A', 'e4', 'e6'), ('20A', 'up0', 'e2'), ('20A', 'up0', 'e6'), ('20B', 'up0', 'e2'), ('20B', 'up0', 'e5'), ('20C', 'up0', 'e3'), ('20C', 'up0', 'treppe'), ('20D', 'up0', 'e2'), ('20D', 'up0', 'e3'), ('20F', 'up0', 'e1'), ('20F', 'up0', 'e2'), ('20F', 'up0', 'e3'), ('210', 'up0', 'e1'), ('210', 'up0', 'e2'), ('210', 'up0', 'e4'), ('219', 'up0', 'e1'), ('219', 'up0', 'e2'), ('219', 'up0', 'e3'), ('21A', 'up0', 'e1'), ('21A', 'up0', 'e3'), ('21A', 'up0', 'treppe'), ('21D', 'up0', 'e3'), ('21D', 'up0', 'e5'), ('21E', 'up0', 'e2'), ('21E', 'up0', 'e4')]
+DROPS = [('229', 'e1', 'mitte'), ('229', 'mitte', 'e1'), ('201', 'up0', 'e2'), ('201', 'up0', 'e4'), ('201', 'e3', 'e2'), ('201', 'e3', 'e4'), ('202', 'up0', 'e1'), ('202', 'up0', 'e2'), ('202', 'up0', 'e4'), ('202', 'up0', 'treppe'), ('203', 'up0', 'e3'), ('203', 'up0', 'treppe'), ('204', 'up0', 'e1'), ('204', 'up0', 'e2'), ('204', 'up0', 'e5'), ('204', 'up1', 'e1'), ('204', 'up1', 'e2'), ('204', 'up1', 'e5'), ('205', 'up0', 'e2'), ('205', 'up0', 'e4'), ('205', 'up0', 'e5'), ('206', 'e10', 'e4'), ('206', 'e10', 'e9'), ('206', 'e5', 'e4'), ('206', 'e5', 'e9'), ('207', 'up0', 'e2'), ('208', 'up0', 'e1'), ('209', 'up0', 'e2'), ('209', 'up0', 'e4'), ('209', 'up0', 'e5'), ('209', 'up0', 'treppe'), ('209', 'up0', 'truhe'), ('20A', 'e1', 'e2'), ('20A', 'e1', 'e6'), ('20A', 'e4', 'e2'), ('20A', 'e4', 'e6'), ('20A', 'up0', 'e2'), ('20A', 'up0', 'e6'), ('20B', 'up0', 'e2'), ('20B', 'up0', 'e5'), ('20C', 'up0', 'e3'), ('20C', 'up0', 'treppe'), ('20D', 'up0', 'e2'), ('20D', 'up0', 'e3'), ('20F', 'up0', 'e1'), ('20F', 'up0', 'e2'), ('20F', 'up0', 'e3'), ('210', 'up0', 'e1'), ('210', 'up0', 'e2'), ('210', 'up0', 'e4'), ('219', 'up0', 'e1'), ('219', 'up0', 'e2'), ('219', 'up0', 'e3'), ('21A', 'up0', 'e1'), ('21A', 'up0', 'e3'), ('21A', 'up0', 'treppe'), ('21D', 'up0', 'e3'), ('21D', 'up0', 'e5'), ('21E', 'up0', 'e2'), ('21E', 'up0', 'e4')]
 ROUTES = {
     "BALL": dict(start=[("216", "kugel")], base=["D7_BALL"], walk_stairs=True, carry=True, free=[None, "BRACELET"], items=["FEATHER", "BOMB"],
                  targets={"PILLAR_NW": ("214", "e1"), "PILLAR_NE": ("215", "saeule"), "PILLAR_SE": ("219", "saeule"), "PILLAR_SW": ("218", "saeule")}),

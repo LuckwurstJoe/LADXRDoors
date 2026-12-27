@@ -243,6 +243,88 @@ def _behind_boss(data, rnd, free, partners):
     raise DoorShuffleFailed()
 
 
+GATE_MOST = 0.18    # Teil hinter der Nightmare-Tür (GATE, D7): höchstens dieser Anteil der Räume
+
+
+def _behind_gate(data, rnd, free, partners):
+    """GATE (D7): Die Ausgänge hinter der Nightmare-Tür zuerst verbinden, und zwar so, dass von dort nichts anderes hinausführt.
+    Gibt die Verbindungen dieses Teils zurück."""
+    unit, area, exits = data.GATE
+    group = {u: {u} for u in data.UNITS}   # Räume, die über Treppen oder Löcher zusammenhängen, kommen zusammen
+    for fl in data.FIXED_LINKS:
+        a, b = group[fl[0][0]], group[fl[1][0]]
+        if a is not b:
+            a |= b
+            for u in b:
+                group[u] = a
+    slots = {}
+    for sid, (u, s) in free.items():
+        slots.setdefault(u, []).append(sid)
+    front = set(group[unit]) | group[data.ENTRANCE[0]]
+    # Alles, was man für den Einsturz braucht, bleibt davor: Kugel, Säulen und andere Merker, Miniboss-Portal
+    for un, u in data.UNITS.items():
+        if any(c[1] == "flag" for c in u["checks"]) or any(p[0][0] == un for p in data.PORTALS):
+            front |= group[un]
+    most = max(1, int(len(slots) * GATE_MOST))
+    target = rnd.randint(1, most)
+    # Räume, die allein schon alles schließen (bei Basic nur 21F), jedes zweite Mal weglassen, sonst lägen sie fast immer hier
+    if rnd.random() < 0.5:
+        for un, sids in slots.items():
+            if len(sids) == len(exits) and sorted(free[s][1][2] for s in sids) == sorted(OPPOSITE[free[s][1][2]] for s in exits):
+                front |= group[un]
+    static = {}
+    for x, y, _ in _static_edges(data):
+        static.setdefault(x[:2], set()).add(y[:2])
+        static.setdefault(y[:2], set())
+    for _ in range(400):
+        region, open_, links = set(), list(exits), []
+        while open_:
+            a = open_.pop(rnd.randrange(len(open_)))
+            inside = [b for b in open_ if b in partners[a]]
+            new = [b for b in free if b in partners[a] and free[b][0] not in region and free[b][0] not in front]
+            if len(region) >= target:   # nur noch schließen
+                count = {b: sum(len(slots.get(u, ())) for u in group[free[b][0]]) for b in new}
+                new = [b for b in new if count[b] == min(count.values())] if not inside else []
+            elif inside and rnd.random() < 0.3:
+                new = []
+            if new:
+                b = rnd.choice(new)
+                region |= group[free[b][0]]
+                open_ += [s for u in sorted(group[free[b][0]]) for s in slots.get(u, ()) if s != b]
+            elif inside:
+                b = rnd.choice(inside)
+                open_.remove(b)
+            else:
+                break
+            links.append((a, b))
+            if len(region) > most:
+                break
+        else:
+            areas = {s: (free[s][0], free[s][1][5]) for link in links for s in link}
+            seen = {(unit, area)}
+            todo = [(unit, area)]
+            while todo:
+                n = todo.pop()
+                for m in [areas[y] for l in links for x, y in (l, l[::-1]) if areas[x] == n and free[y][1][3] != "boss"] + list(static.get(n, ())):
+                    if m not in seen:
+                        seen.add(m)
+                        todo.append(m)
+            if set(areas.values()) <= seen:
+                data._behind_slots = {s for link in links for s in link}
+                return links
+        target = max(1, target - 1) if rnd.random() < 0.05 else target
+    raise DoorShuffleFailed()
+
+
+def _gate_open(data, lay):
+    """Kommt man ohne die Nightmare-Tür in den Teil dahinter (GATE)?"""
+    if not hasattr(data, "GATE"):
+        return False
+    unit, area, _ = data.GATE
+    reach = _reachable(data, lay, True, banned=("NIGHTMARE",))
+    return any(n in reach for n in _nodes(data, unit, area))
+
+
 def _behind_open(data, lay):
     """Kommt man ohne die Nightmare-Tür hinter den Boss?"""
     if not hasattr(data, "BOSS_EXIT"):
@@ -382,7 +464,7 @@ def _try_connect_areas(data, rnd):
     # Nightmare-Tür (bossdoor.py): zuerst würfeln, an welchem Ausgang der Bossraum hängt, damit alle dieselbe Chance haben.
     # Nicht an Räumen, die sonst keinen Zugang hätten.
     boss_links = []
-    behind = _behind_boss(data, rnd, free, partners) if hasattr(data, "BOSS_EXIT") else []
+    behind = _behind_boss(data, rnd, free, partners) if hasattr(data, "BOSS_EXIT") else _behind_gate(data, rnd, free, partners) if hasattr(data, "GATE") else []
     for a, b in behind:
         take(a, b)
     links.clear()
@@ -400,7 +482,8 @@ def _try_connect_areas(data, rnd):
         pairs = [(a, b) for a in conv for b in conv if a < b and b in partners[a]]
         if not pairs:
             raise DoorShuffleFailed()
-        take(*rnd.choice(pairs))
+        # Eine Kachel breite Ausgänge nehmen keine Schlüsseltür (_assign_types)
+        take(*rnd.choice([(a, b) for a, b in pairs if data.WIDTHS.get(a, 2) != 1 and data.WIDTHS.get(b, 2) != 1] or pairs))
     links += boss_links + behind
 
     static = []
@@ -925,7 +1008,7 @@ def _valid(data, lay):
         for area, kind, room, req in u["checks"]:
             if not all(f in have for f in FLAG_REQS.get(req, ())):
                 return False
-    if not _early_ok(data, lay) or _behind_open(data, lay) or not _keys_fit(data, lay):
+    if not _early_ok(data, lay) or _behind_open(data, lay) or _gate_open(data, lay) or not _keys_fit(data, lay):
         return False
     if _routes_missing(data, lay):
         return False

@@ -36,7 +36,9 @@ def describe(nr, lay):
 
     def name(sid):
         _, s = lay.slot(sid)
-        return "%03X %s (#%d)" % (lay.slot_room(sid), SIDE_NAME[s[2]], num[sid])
+        room = lay.slot_room(sid)
+        alt = getattr(data, "ALT_ROOMS", {}).get(room)   # D7: Raum nach dem Einsturz
+        return "%03X%s %s (#%d)" % (room, "/%03X" % alt if alt else "", SIDE_NAME[s[2]], num[sid])
     lines = []
     if hasattr(data, "SOURCE"):
         # "Full": Räume aus anderen Dungeons
@@ -57,6 +59,8 @@ def describe(nr, lay):
     plan = getattr(lay, "sidescroll", None)
     if plan is not None:
         lines += plan.lines(nr)
+        if plan.mode == "mixed" and not plan.free7:
+            lines += ["Stairs: %s %s <-> %s" % (DUNGEON_NAME.get(nr, nr), a, b) for a, b in plan.stairs7 if a in data.UNITS]
     from doorshuffle import dropdown
     lines += dropdown.lines(nr, lay, DUNGEON_NAME.get(nr, nr))
     return lines

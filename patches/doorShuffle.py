@@ -198,8 +198,11 @@ def _table_entries(lay):
             center = max(0x10, min(0x90, center))
         flags = 1 if typ in ("key", "bomb") else room << 4
         direction = EXIT_DIR[s_src[2]] | (src_center // 8 << 2 if room else 0)
-        table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(lay.slot_room(src), lay.slot_room(src)) & 0xFF, direction,
-                        lo, hi, lay.slot_grid_index(dst), center, flags])
+        source = lay.slot_room(src)
+        for r in (source, getattr(data, "ALT_ROOMS", {}).get(source)):   # D7: der Raum, der nach dem Einsturz hier liegt
+            if r is not None:
+                table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(r, r) & 0xFF, direction,
+                                lo, hi, lay.slot_grid_index(dst), center, flags])
     return table
 
 
@@ -278,9 +281,9 @@ def ball_sprites(rom, rooms):
 
 
 def ball_rooms():
-    """D7 1F und 2F: überall dorthin kann man die Kugel tragen (3F und 4F nur über Treppen, dabei fällt sie herunter)"""
+    """D7: überall dorthin kann man die Kugel tragen"""
     from doorshuffle import d7
-    return sorted(room for u in d7.UNITS.values() for room in u["cells"].values() if room < 0x220)
+    return sorted(room for u in d7.UNITS.values() for room in u["cells"].values() if room not in (0x22C, 0x2E8, 0x2F8))
 
 
 def apply(rom, layouts):
@@ -324,6 +327,9 @@ def apply(rom, layouts):
     # 3) Hooks
     # Raumwechsel: RoomTransitionPrepareHandler, "xor a / ld [wEggMazeProgress], a"
     rom.patch(0x02, 0x3A48, ASM("xor a\nld [$C5AA], a"), ASM("ld a, $19\nrst 8"), fill_nop=True)
+    # Sonderregel des Originals für D6 abschalten (02:7A47): Wer dort nach oben von Rasterfeld $1D aus geht, landet auf $2D statt $15.
+    # Mit gemischten Türen traf das jeden Ausgang nach oben, dessen Ziel auf $15 liegt (falscher Raum, Ankunft in der Wand).
+    rom.patch(0x02, 0x3A5E, "FE1D20053E35", "FE1D18053E35")
     # Beginn eines Raumwechsels: Wechsel in einen anderen Dungeon per Warp (Flag Bit 1), sonst normal scrollen
     rom.patch(0x02, 0x2DE8, ASM("ld a, $01\nld [$C124], a"), ASM("ld a, $1C\nrst 8"), fill_nop=True)
     # Kacheln laden: nach einem Raum mit Schalterblöcken den Raum-Kachelsatz neu laden (bank3e.asm/dungeongfx.asm)

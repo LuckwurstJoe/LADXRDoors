@@ -349,6 +349,8 @@ def apply(rom, layouts):
             for tile in ([0xFF] if hole.tiles is None else [ty << 4 | tx for tx, ty in hole.tiles]):
                 table += bytes([getattr(data, "MAP_ID", data.DUNGEON), slots.get(hole.room, hole.room) & 0xFF, tile,
                                 slots.get(room, room) & 0xFF, px, py])
+        if getattr(data, "STAIR_HOLE", False) and "21A" in data.UNITS and not any(h.unit == "21A" for h in getattr(data, "HOLES", ())):
+            table += _stair_hole(data, slots)
         if getattr(data, "BOSS_HOLES", False):   # Y < $20: Seitenansicht, oben hineinfallen
             table += bytes([data.DUNGEON, slots.get(0x106, 0x106) & 0xFF, 0xFF, slots.get(0x11A, 0x11A) & 0xFF, 40, 19])
         # Warp des Raums selbst: zeigt sonst auf den alten Raum darunter, der jetzt woanders liegen kann.
@@ -376,8 +378,25 @@ def apply(rom, layouts):
     rom.patch(0x04, 0x1615, "1103563E1D180C", ASM("ld a, $24\nrst 8\njp $562A"), fill_nop=True)
 
 
+STAIR_HOLE = ("20C", "e1", 0x20C, 8, 4)
+
+
+def _stair_hole(data, slots):
+    """D7 21A: Loch und Treppe teilen sich im Original einen Warp. Führt die Treppe jetzt woanders hin, fällt man weiter nach 20C."""
+    _, _, room, x, y = STAIR_HOLE
+    return bytes([data.DUNGEON, slots.get(0x21A, 0x21A) & 0xFF, 0xFF, slots.get(room, room) & 0xFF, *pixel(x, y)])
+
+
 def in_rom(rom):
-    return rom.banks[0x02][0x1136] != 0xFA
+    """Löcher gemischt? Nur für Basic. Der Eintrag für das Loch in 21A kann allein stehen (_stair_hole)."""
+    if rom.banks[0x02][0x1136] == 0xFA:
+        return False
+    bank, i = rom.banks[TABLE_BANK], TABLE_START
+    while bank[i] != 0x80:
+        if (bank[i], bank[i + 1]) != (6, 0x1A):
+            return True
+        i += 6
+    return False
 
 
 def from_rom(rom):

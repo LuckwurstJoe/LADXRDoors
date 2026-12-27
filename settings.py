@@ -204,15 +204,15 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
                 old_short={'b': 'basic', 'g': 'grouped', 'f': 'full'},
                 description="""Experimental: randomizes where the doors inside dungeons lead to. Only works with the normal overworld or dungeon dive. The door for the Nightmare Key can be at the top of any suitable room of its dungeon (not in dungeon 7).
 [None] Vanilla dungeons.
-[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 only floors 1 and 2, the iron ball can always be carried to all four pillars without stairs).
+[Basic] Doors only lead to rooms of the same dungeon (all dungeons; in dungeon 7 the middle of floor 3, which the falling pillars replace, stays as one block, and the iron ball can always be carried to all four pillars without stairs).
 [Grouped] Like full, but the dungeons are split into three random groups of three that only swap rooms with each other. Which dungeons belong together is up to you to find out.
-[Full] The rooms of all dungeons are spread across all dungeons, including the entrance rooms and the old rooms before the bosses. The boss rooms and the upper two floors of dungeon 7 stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
+[Full] The rooms of all dungeons are spread across all dungeons, including the entrance rooms and the old rooms before the bosses. The boss rooms and the middle of floor 3 in dungeon 7, which the falling pillars replace, stay. A room runs under the dungeon it ends up in (keys, map, music). The iron ball can always be carried to all four pillars without stairs."""),
             Setting('sidescrollers', 'Doors', 'z', 'Sidescrollers', options=[('vanilla', '', 'Vanilla'), ('dungeon', '1', 'Sections only'), ('mixed', '2', 'Mixed')], default='vanilla',
                 old_short={'v': 'vanilla', 's': 'dungeon', 'm': 'mixed'},
                 description="""The staircases and the 2D sidescrolling sections below them. Works with door shuffle basic, grouped and full.
 [Vanilla] Staircases and sections are connected as in the original game. With grouped and full, the rooms on both ends move to another dungeon together.
 [Sections only] The two staircases of a section stay together, but the section between them is swapped with others of its original dungeon.
-[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon).
+[Mixed] Any staircase can lead through any section to any other staircase of the same dungeon. The sections can come from any dungeon (grouped: only from the same group, basic: only from the same dungeon). Five pairs of staircases (in the original the ones in dungeon 7) have no section in between and lead straight to each other: with basic only in dungeon 7, with grouped and full they can be anywhere. Dungeon 7 and the Color Dungeon never have sections below their staircases.
 Sections on the boss paths of dungeons 1 and 4, the dive in dungeon 5 and the pit in dungeon 4 always stay.""",
                 visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('dropdowns', 'Doors', 'U', 'Dropdowns', options=[('vanilla', '', 'Vanilla'), ('mixed', '1', 'Mixed')], default='vanilla', old_short={'m': 'mixed'},

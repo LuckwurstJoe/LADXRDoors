@@ -14,6 +14,9 @@ loop:
         dec  e
         inc  hl
         jr   nz, loop
+        ; Unload, and skip the rest of the bomb handler: it would still run for this frame, and a bomb that was grabbed with the
+        ; boomerang/hookshot while hidden under its pot would be collected right there.
+        pop  af
         jp   UnloadEntity ; unload entity
 resume:
         jp   $608C

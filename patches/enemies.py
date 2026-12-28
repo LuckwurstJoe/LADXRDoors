@@ -71,6 +71,61 @@ def fixArmosKnightAsMiniboss(rom):
     rom.patch(0x06, 0x12E8, ASM("ld [hl], $30"), "", fill_nop=True)
 
 
+def fixBossIntroWhenDying(rom):
+    # BossIntro runs about half a second after entering the room. Rolling Bones loses its miniboss flag when it dies, so killing it
+    # before that (one hit with the boomerang) played the music and the dialog of the dungeon boss. Only do the intro while alive.
+    rom.patch(0x00, 0x3EFB, 0x3F48, ASM("""
+        ldh  a, [$FFEA] ; hActiveEntityStatus
+        cp   $05        ; ENTITY_STATUS_ACTIVE
+        ret  nz
+
+        ld   a, [$C1BD] ; wDidBossIntro
+        and  a
+        ret  nz
+        inc  a
+        ld   [$C1BD], a
+
+        ld   hl, $C430 ; wEntitiesOptions1Table, stays in hl for the check below
+        add  hl, bc
+        bit  2, [hl]   ; ENTITY_OPT1_IS_MINI_BOSS
+        ld   a, $19    ; MUSIC_BOSS
+        jr   z, setMusic
+        ld   a, $50    ; MUSIC_MINIBOSS
+setMusic:
+        ld   [$D368], a
+        ldh  [$FFBD], a
+        ld   a, [$C16B]
+        cp   $04
+        ret  nz
+
+        ldh  a, [$FFEB] ; hActiveEntityType
+        cp   $87        ; ENTITY_DESERT_LANMOLA
+        jr   nz, notLanmola
+        ld   a, $DA
+        jr   openDialog
+notLanmola:
+        cp   $BC        ; ENTITY_GRIM_CREEPER
+        jr   nz, notGrimCreeper
+        ld   a, $26
+        jr   openDialog
+notGrimCreeper:
+        bit  2, [hl]
+        ret  nz         ; other minibosses are silent
+        ldh  a, [hMapId]
+        cp   $FF        ; color dungeon
+        ret  z
+        cp   $05        ; face shrine
+        ret  z
+        ld   e, a
+        ld   d, b
+        ld   hl, $3EDF  ; BossIntroDialogTable
+        add  hl, de
+        ld   a, [hl]
+openDialog:
+        jp   $2385      ; OpenDialogInTable0
+    """), fill_nop=True)
+
+
 def getBossRoomStatusFlagLocation(dungeon_nr):
     if BOSS_ROOMS[dungeon_nr] >= 0x300:
         return 0xDDE0 - 0x300 + BOSS_ROOMS[dungeon_nr]

@@ -53,6 +53,13 @@ def addBank3E(rom, seed, settings):
         assert section.base_address == 0x4000
         assert len(section.data) < 0x2F00
         rom.banks[section.bank][0:len(section.data)] = section.data
+
+    # 3E:3E80-3EFF: floor buttons per room (no space left in the section above)
+    with open(os.path.join(my_path, "bank3e.asm", "dungeonbuttons.asm"), encoding="utf-8") as f:
+        code = ASM(f.read(), 0x7E80)
+    assert len(code) // 2 <= 0x180, "dungeonbuttons.asm: too long"
+    rom.patch(0x3E, 0x3E80, "00" * (len(code) // 2), code)
+
     # Setup 0x13 entity handler
     addr, bank = asm.getLabel("NightmareMinibossHandler")
     rom.patch(0x20, 0x0000 + 0x13 * 3, "D85903", ASM(f"dw {addr}\ndb {bank}"))

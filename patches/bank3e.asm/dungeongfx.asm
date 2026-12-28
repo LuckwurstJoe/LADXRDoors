@@ -23,6 +23,7 @@
 DungeonGfxMainLoop:
         call DungeonDoorTiles
         call DungeonSwitchBlockFix
+        call $7E80           ; DungeonButtonRemember (dungeonbuttons.asm)
         call DungeonSheetPending
         call DungeonGfxUpdate
         call $7000           ; DungeonKeysUpdate (dungeonkeys.asm, statusBar.py)
@@ -135,8 +136,7 @@ DungeonSwitchBlockFix:
         ret
 
 .settled:
-        ld   a, [$D6FA]      ; wRoomSwitchableObject
-        cp   $02
+        call $7E86           ; DungeonHasBlocks (dungeonbuttons.asm)
         jr   nz, .noBlocks
         ld   [$DD91], a      ; Kacheln der Schalterblöcke liegen im VRAM (siehe DungeonSwitchBlockTiles)
 .noBlocks:
@@ -145,8 +145,7 @@ DungeonSwitchBlockFix:
         ret  z
         xor  a
         ld   [$DD8D], a
-        ld   a, [$D6FA]      ; wRoomSwitchableObject
-        cp   $02             ; Schalterblöcke
+        call $7E86           ; DungeonHasBlocks
         ret  nz
         ldh  a, [$FFBB]      ; hSwitchBlockNeedingUpdate
         and  a
@@ -169,8 +168,8 @@ DungeonSwitchBlockFix:
 ; Türen schon: dann den Kachelsatz neu laden lassen.
 ; Nicht in der Seitenansicht: Der Merker $DD91 bleibt beim Abstieg über eine Treppe stehen, und der Warp hat dort schon alles geladen.
 DungeonSwitchBlockTiles:
-        ld   a, [$D6FA]      ; wRoomSwitchableObject (neuer Raum)
-        cp   $02
+        call $7E83           ; DungeonButtonRoom (dungeonbuttons.asm)
+        call $7E86           ; DungeonHasBlocks (neuer Raum)
         jr   nz, .none
         ld   [$DD91], a
         ldh  [$FFBB], a      ; hSwitchBlockNeedingUpdate = 2 wie im Original

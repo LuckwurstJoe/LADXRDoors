@@ -173,6 +173,15 @@ def changeBosses(rom, mapping: List[int], d1_holes=False):
     dungeon_nr = mapping.index(6) if 6 in mapping else 0xFE
     rom.patch(0x02, 0x1FC8, ASM("cp $06"), ASM("cp $%02x" % (dungeon_nr if dungeon_nr < 8 else 0xff)))
 
+    # Picking up the heart container also marks the boss room of the dungeon that has the evil eagle (map D7) or the angler fish (map D4),
+    # as those are fought in their own sidescroll rooms 2E8 and 1FF. The game only checks the map, so with shuffled bosses the heart container
+    # of another boss in D7/D4 marked the boss of that other dungeon as defeated. Check for the sidescroll rooms instead of the maps.
+    # Without evil eagle, 223 (the boss room of D7) still marks 22E, which is where the autotracker looks.
+    if list(mapping) != list(range(9)):
+        rom.patch(0x03, 0x1A02, ASM("ldh a, [hMapId]"), ASM("ldh a, [hMapRoom]"))
+        rom.patch(0x03, 0x1A07, ASM("cp $06"), ASM("cp $E8") if 6 in mapping else ASM("cp $23"))
+        rom.patch(0x03, 0x1A0B, ASM("cp $03"), ASM("cp $FF"))
+
     for dungeon_nr in range(9):
         target = mapping[dungeon_nr]
         if target == dungeon_nr:

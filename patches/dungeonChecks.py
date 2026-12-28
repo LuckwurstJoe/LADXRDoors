@@ -55,6 +55,14 @@ def build_key_table(logic):
     return bytes(min(99, items.count(f"KEY{(index + 1) % 9}")) | always[index] for index in range(9))
 
 
+def _status_room(logic, ii):
+    """Raum, in dessen Status der Merker steht. Boss von D7: Evil Eagle und Angler Fish kämpfen in ihrer Seitenansicht
+    (2E8/1EF), der Herzcontainer setzt den Merker dann dort und in 22E (Treppe zum Boss), nie in 223. Andere Bosse stehen in 223."""
+    if ii.room == 0x223 and type(ii).__name__ == "HeartContainer" and logic.world_setup.boss_mapping[6] in (3, 6):
+        return 0x22E
+    return ii.room
+
+
 def build_table(logic):
     per_dungeon = {n: [] for n in range(9)}
     for ii in logic.iteminfo_list:
@@ -65,7 +73,8 @@ def build_table(logic):
         if type(ii).__name__ == "Instrument" and list(ii.OPTIONS) == [f"INSTRUMENT{dungeon}"]:
             continue   # Instrumente nicht gemischt: kein Item-Platz
         index = 8 if dungeon == 0 else dungeon - 1   # hMapId 0-7, Farb-Dungeon = 8
-        per_dungeon[index].append((ii.room & 0xFF, mask | _group(ii.room)))
+        room = _status_room(logic, ii)
+        per_dungeon[index].append((room & 0xFF, mask | _group(room)))
     data = bytearray()
     always = _always_shown(logic, "COMPASS")
     for index in range(9):

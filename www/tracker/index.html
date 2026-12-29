@@ -304,7 +304,7 @@ de:{
   mkRemove:"Markierung entfernen",jumpTo:r=>`Zum Ziel springen (${r})`,cut:"Verbindung lösen",
   mReset:d=>`${d} zurücksetzen`,mResetAll:"Alle Dungeons zurücksetzen",mExport:"Stand exportieren (.json)",mImport:"Stand importieren",
   mAbout:"Über diesen Tracker",
-  cfReset:d=>`${d} wirklich leeren?`,cfResetAll:"Alle Dungeons wirklich leeren?",importFail:"Datei konnte nicht gelesen werden.",
+  cfReset:d=>`${d} wirklich leeren?`,cfResetAll:"Alle Dungeons wirklich leeren?",importFail:"Datei konnte nicht gelesen werden.",logMoved:n=>`${n} Räume in den richtigen Dungeon verschoben.`,
   helpTitle:"So funktioniert's",
   helpBody:`<li><b>Ausgang anklicken</b>, dann den <b>Ziel-Ausgang</b> anklicken: Die Verbindung wird gezeichnet.</li>
     <li>Schneller: Ausgang anklicken, dann den <b>Raum in der Liste</b> wählen, in dem du gelandet bist. Er wird direkt daneben gelegt und verbunden, wenn es nur einen passenden Eingang gibt (sonst den richtigen anklicken).</li>
@@ -394,7 +394,7 @@ en:{
   mkRemove:"Remove marker",jumpTo:r=>`Jump to target (${r})`,cut:"Remove connection",
   mReset:d=>`Reset ${d}`,mResetAll:"Reset all dungeons",mExport:"Export state (.json)",mImport:"Import state",
   mAbout:"About this tracker",
-  cfReset:d=>`Really clear ${d}?`,cfResetAll:"Really clear all dungeons?",importFail:"Could not read the file.",
+  cfReset:d=>`Really clear ${d}?`,cfResetAll:"Really clear all dungeons?",importFail:"Could not read the file.",logMoved:n=>`${n} rooms moved to the correct dungeon.`,
   helpTitle:"How it works",
   helpBody:`<li><b>Click an exit</b>, then click the <b>target exit</b>: the connection is drawn.</li>
     <li>Faster: click an exit, then pick the <b>room in the list</b> you ended up in. It is placed right next to it and connected if there is only one matching entrance (otherwise click the right one).</li>
@@ -658,7 +658,7 @@ function holeFall(p,c){
 }
 function holeAuto(p,c,f){
   if(!f.hole)return tr("logHoleWhich",p.r,c.r);
-  let tab=tabOf(p.info.uid);if(tab==null)tab=dungeonFor(p.info.uid,p.slot);if(!DUNG[tab])return "?";
+  let tab=tabAt(p);if(tab==null)tab=dungeonFor(p.info.uid,p.slot);if(!DUNG[tab])return "?";
   const d=D(tab),ex=d.conns.find(x=>x.a===f.hole.key);
   if(ex&&ex.b===f.land.key)return tr("logKnown",exitName(f.hole)+" ↓ "+c.r);
   if(S.active!==tab){S.active=tab;pending=null;}
@@ -714,7 +714,7 @@ function step7(p,c){
   if(!ssMix()||!freeSt()||!p.info||!c.info||p.r===c.r)return null;
   const at=q=>{const d=doorOf(q.info.uid+"|T"+q.r);return d&&d.room!=="106"&&(!ssBasic()||noneOn()||d.stair.d7||/^3:/.test(d.stair.uid))&&Math.max(Math.abs(Math.floor(d.stair.x%160/16)-q.x),Math.abs(Math.floor(d.stair.y%128/16)-q.y))<=1?d:null;},a=at(p),b=at(c);
   if(!a||!b)return null;
-  let tab=tabOf(p.info.uid);if(tab==null)tab=tabOf(c.info.uid);if(tab==null)tab=dungeonFor(p.info.uid,p.slot);if(!DUNG[tab])return null;
+  let tab=tabAt(p);if(tab==null)tab=tabOf(c.info.uid);if(tab==null)tab=dungeonFor(p.info.uid,p.slot);if(!DUNG[tab])return null;
   const d=D(tab),ex=connOf(a.key,tab);AT.arrArea={uid:c.info.uid,area:b.area};
   if(ex&&partner(ex,a.key)===b.key&&isDirect(ex))return tr("logKnown",exitName(a)+" ↔ "+exitName(b));
   if(S.active!==tab){S.active=tab;pending=null;}
@@ -726,7 +726,7 @@ function step7(p,c){
 function ssAuto(from,to,sec,end){
   const ka=from.info.uid+"|T"+from.r,kb=to.info.uid+"|T"+to.r;
   if(!doorOf(ka)||!doorOf(kb)||ka===kb)return;
-  let tab=tabOf(from.info.uid);if(tab==null)tab=tabOf(to.info.uid);if(tab==null)tab=dungeonFor(from.info.uid,from.slot);if(!DUNG[tab])return;
+  let tab=tabAt(from);if(tab==null)tab=tabOf(to.info.uid);if(tab==null)tab=dungeonFor(from.info.uid,from.slot);if(!DUNG[tab])return;
   const d=D(tab),ex=d.conns.find(x=>(x.a===ka&&x.b===kb)||(x.a===kb&&x.b===ka));
   if(ex&&ex.sec===sec)return;
   if(S.active!==tab){S.active=tab;pending=null;}
@@ -1470,7 +1470,7 @@ function atConnect(){
 // Zu welchem Dungeon-Tab gehört ein Raum? Liegt er schon irgendwo, dort; sonst Eingang = eigener Dungeon;
 // bei Full liegen gewanderte Räume in dem Dungeon, dessen Eingang man zuletzt betreten hat.
 function dungeonFor(uid,slot){
-  const t=tabOf(uid),u=UNITS[uid];
+  const u=UNITS[uid],h=hostOf(slot),a=AT.dungeon,t=h!=null?h:a!=null&&S.dungeons[a]&&S.dungeons[a].tiles[uid]?+a:tabOf(uid);
   if(u.entrance&&lobbyMix(u.src)){const e=entranceSlot(slot);if(e!=null)return e;}   // die Platz-Nummer ist eindeutig
   if(t!=null)return t;
   if(u.entrance||u.boss||u.fixed)return u.src;
@@ -1527,7 +1527,48 @@ function readMixRooms(b){
   const v=Object.values(out);if(n<200||!v.length||new Set(v).size!==v.length||!v.every(x=>out[x]!==undefined))return null;
   return out;
 }
-function setMixRooms(m,holes,ss,night,inst){
+// Platz-Nummer -> Dungeon, in dem er liegt (Raster in Bank $14). Wird nur benutzt, um begangene Räume in den richtigen Reiter zu legen.
+const HOSTKEY="ladx-door-tracker-hosts";let HOSTS;
+function hosts(){if(HOSTS===undefined)HOSTS=load(HOSTKEY);return HOSTS;}
+function setHosts(h){HOSTS=h||null;try{localStorage.setItem(HOSTKEY,JSON.stringify(HOSTS));}catch(e){}}
+function readHosts(b){
+  const h={},twice=new Set();
+  for(const m of [0,1,2,3,4,5,6,7,255]){const o=0x14*0x4000+(m===255?0x4E0:0x220+64*m),g=m===255?0x300:m>=6?0x200:0x100,d=m===255?0:m+1;
+    for(let i=0;i<64;i++){const x=b[o+i];if(!x&&m!==255)continue;const sl=g+x;if(h[sl]!==undefined&&h[sl]!==d)twice.add(sl);h[sl]=d;}}
+  for(const sl of twice)delete h[sl];return h;
+}
+function hostOf(slot){const h=prefs.mode==="full"&&slot!=null?hosts():null;const d=h?h[slot]:null;return d!=null&&DUNG[d]?+d:null;}
+function hostOfUid(uid){   // Kachel -> Dungeon
+  const m=mixRooms(),u=UNITS[uid];if(prefs.mode!=="full"||!m||!u||!hosts())return null;
+  for(const c of u.cells){const r=parseInt(c[2],16);let sl=r;if(m[r]!==undefined)for(const k in m)if(m[k]===r){sl=+k;break;}
+    const d=hostOf(sl);if(d!=null)return d;}
+  return null;
+}
+// Reiter eines Raums, in dem Link steht: laut ROM, sonst der aktuelle Dungeon, wenn der Raum dort liegt, sonst irgendeiner
+function tabAt(q){const h=hostOf(q.slot);if(h!=null)return h;const u=q.info.uid,a=AT.dungeon;return a!=null&&S.dungeons[a]&&S.dungeons[a].tiles[u]?+a:tabOf(u);}
+// Selbst begangene Räume, die im falschen Reiter liegen, samt Verbindungen umziehen. Von Hand hingelegte bleiben, wo sie sind.
+function fixTabs(){
+  if(!hosts())return 0;const plan=[];
+  for(const k in S.dungeons){const d=S.dungeons[k],walked=new Set();
+    for(const c of d.conns)if(c.gone||c.sec)for(const x of [c.a,c.b])walked.add(x.split("|")[0]);
+    for(const id in d.tiles){if(!walked.has(id)||UNITS[id].entrance)continue;const h=hostOfUid(id);if(h!=null&&h!==+k)plan.push([k,id,h]);}}
+  if(!plan.length)return 0;
+  snap();const act=S.active,to=new Set();
+  for(const k of new Set(plan.map(x=>x[0]))){const d=S.dungeons[k],mv={};for(const [q,id,h] of plan)if(q===k)mv[id]=h;
+    for(const h of new Set(Object.values(mv))){const t=D(h),ids=Object.keys(mv).filter(i=>mv[i]===h),neu=ids.filter(i=>!t.tiles[i]);to.add(h);
+      const have=Object.keys(t.tiles),dx=have.length?Math.max(...have.map(i=>t.tiles[i].x+UNITS[i].w))+GAP-Math.min(...ids.map(i=>d.tiles[i].x)):0;   // rechts daneben, untereinander wie bisher
+      for(const i of neu)t.tiles[i]={x:Math.round(d.tiles[i].x+dx),y:Math.round(d.tiles[i].y)};}
+    d.conns=d.conns.filter(c=>{const x=mv[c.a.split("|")[0]],y=mv[c.b.split("|")[0]];if(x===undefined&&y===undefined)return true;
+      if(x!==y)return false;   // zwischen zwei Dungeons gibt es keine Verbindung
+      const t=S.dungeons[x],o=t.conns.find(q=>q.a===c.a&&q.b===c.b||q.a===c.b&&q.b===c.a);
+      if(o){if(c.gone)o.gone=1;if(c.sec&&!o.sec){o.sec=c.sec;o.left=c.left;}}
+      else if(!connOf(c.a,x)&&!connOf(c.b,x))t.conns.push(c);
+      return false;});
+    for(const id in mv)delete d.tiles[id];}
+  pending=null;for(const h of to){S.active=h;autoArrange();}
+  S.active=act;lastRouteKey=null;save();renderAll();atLog(tr("logMoved",plan.length));return plan.length;
+}
+function setMixRooms(m,holes,ss,night,inst,h){
   const old=mixRooms(),other=old&&JSON.stringify(old)!==JSON.stringify(m);
   if(prefs.mode!=="full"){save();prefs.mode="full";setupStairs();loadState();}
   if(other&&Object.values(S.dungeons).some(d=>d.conns.length)&&confirm(tr("romNew"))){snap();S=fresh();pending=null;}
@@ -1535,12 +1576,12 @@ function setMixRooms(m,holes,ss,night,inst){
   MIXR=m;try{localStorage.setItem(MIXKEY,JSON.stringify(m));}catch(e){}
   AT.last=null;AT.cur=null;AT.dungeon=null;ROUTE=null;RQ.value="";lastRouteKey=null;
   if(AT.state==="err"&&AT.tk==="atNeedRom")atSet("wait","atWaiting");
-  save();renderAll();toast(tr("romOk"));
+  setHosts(h);const mvd=fixTabs();save();renderAll();toast(tr("romOk")+(mvd?" "+tr("logMoved",mvd):""));
   if(AT.ws&&AT.ws.readyState===1)AT.ws.send(JSON.stringify({type:"sendFull"}));
 }
 function romHoles(b,m){if(b[0x2*0x4000+0x1136]===0xFA)return false;
   for(let i=0x37*0x4000+0x3C00;b[i]!==0x80&&i<0x38*0x4000;i+=6){const sl=(b[i]===0xFF?0x300:b[i]>=6?0x200:0x100)+b[i+1];if((m[sl]??sl)!==0x21A)return true;}return false;}
-function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a),m=readMixRooms(b);if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
+function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a),m=readMixRooms(b);if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2),readHosts(b));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
   else alert(tr("romNoMix"));}).catch(()=>alert(tr("importFail")));}
 // Wege im Raum, die man schon gegangen ist: zählen für die Wegsuche ohne Bedingung (gespeichert im Tracker-Stand)
 function learnWalk(uid,a,b){const k=uid+"|"+a+">"+b;S.walked=S.walked||{};if(S.walked[k])return;S.walked[k]=1;save();lastRouteKey=null;atLog(tr("logWalked",a,b));}
@@ -1561,9 +1602,10 @@ function onLocation(room,x,y){
   }
   atSet("ok","atRoom",r);
   const changed=!prev||prev.r!==r;
+  if(changed&&prefs.mode==="full")fixTabs();
   if(changed&&prev){
     const pos=q=>`${q.r} (${q.x},${q.y})`;let res,fall=null,s7=null;
-    if(!prev.info||!info||lobbyMix(UNITS[info.uid].src)&&UNITS[info.uid].entrance&&tabOf(prev.info.uid)!=null&&entranceSlot(slot)!==tabOf(prev.info.uid))res=tr("logOutside");   // auch: Eingangsraum eines anderen Dungeons (nie über eine Tür)
+    if(!prev.info||!info||lobbyMix(UNITS[info.uid].src)&&UNITS[info.uid].entrance&&tabAt(prev)!=null&&entranceSlot(slot)!==tabAt(prev))res=tr("logOutside");   // auch: Eingangsraum eines anderen Dungeons (nie über eine Tür)
     else if(prev.info.uid===info.uid)res=tr("logSameTile");
     else if(s7=step7(prev,now))res=s7;
     else{fall=holeFall(prev,now);res=fall?holeAuto(prev,now,fall):autoLink(prev,now);}
@@ -1638,7 +1680,7 @@ function autoLink(p,c){
   const dA=pickDoor(p,sA),dB=pickDoor(c,sB);
   if(!dA)return tr("logNoDoor",p.r+" "+SIDE[sA]);if(!dB)return tr("logNoDoor",c.r+" "+SIDE[sB]);
   const ua=p.info.uid,ub=c.info.uid;
-  let tab=tabOf(ua);if(tab==null)tab=tabOf(ub);
+  let tab=tabAt(p);if(tab==null)tab=tabOf(ub);
   if(tab==null)tab=dungeonFor(ua,p.slot);
   if(!DUNG[tab])return "?";
   const d=D(tab),ex=connOf(dA.key,tab);
@@ -1930,8 +1972,8 @@ document.getElementById("bMore").onclick=e=>{
       if(a==="ss"&&it.dataset.s!==ssMode()&&(it.dataset.s!=="vanilla"||!Object.values(S.dungeons).some(d=>d.conns.some(c=>isStair(c.a)))||confirm(tr("cfStairs")))){setDoorOpts(holePref(),it.dataset.s);renderAll();}
       if(a==="ab")about(true);
       if(a==="lg")showLog(true);
-      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S,...(prefs.mode==="full"&&mixRooms()?{mixRooms:mixRooms()}:{}),...(ssBasic()?{holeB:holesOn(),ssB:ssMode()}:{holeMix:holesOn(),ssMode:ssMode()}),nightMix:nmOn(),instMix:instOn()},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
-      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode==="basic"?"basic":"full";}if(o.mode==="mix")o.mode="full";if(o.holeMix!==undefined&&prefs.mode==="full")prefs.holeMix=!!o.holeMix;if(o.mode==="full")prefs.ssMode=o.ssMode||"mixed";if(o.mode==="full")prefs.nightMix=!!o.nightMix;if(o.mode==="basic"){prefs.holeB=!!o.holeB;prefs.ssB=o.ssB||"vanilla";}if(o.mode==="full"||o.instMix)prefs.instMix=!!o.instMix;else if(o.mode)prefs.instMix=0;setupStairs();S=o.state||o;migrate();if(o.mode==="full"&&o.mixRooms){MIXR=o.mixRooms;try{localStorage.setItem(MIXKEY,JSON.stringify(MIXR));}catch(e){}}pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
+      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S,...(prefs.mode==="full"&&mixRooms()?{mixRooms:mixRooms(),...(hosts()?{hosts:hosts()}:{})}:{}),...(ssBasic()?{holeB:holesOn(),ssB:ssMode()}:{holeMix:holesOn(),ssMode:ssMode()}),nightMix:nmOn(),instMix:instOn()},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
+      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode==="basic"?"basic":"full";}if(o.mode==="mix")o.mode="full";if(o.holeMix!==undefined&&prefs.mode==="full")prefs.holeMix=!!o.holeMix;if(o.mode==="full")prefs.ssMode=o.ssMode||"mixed";if(o.mode==="full")prefs.nightMix=!!o.nightMix;if(o.mode==="basic"){prefs.holeB=!!o.holeB;prefs.ssB=o.ssB||"vanilla";}if(o.mode==="full"||o.instMix)prefs.instMix=!!o.instMix;else if(o.mode)prefs.instMix=0;setupStairs();S=o.state||o;migrate();if(o.mode==="full"&&o.mixRooms){MIXR=o.mixRooms;try{localStorage.setItem(MIXKEY,JSON.stringify(MIXR));}catch(e){}setHosts(o.hosts);fixTabs();}pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
     });
 };
 window.addEventListener("resize",()=>applyView());

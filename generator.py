@@ -80,6 +80,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     for pymod in pymods:
         pymod.prePatch(rom)
 
+    utils.resetReplacementNames()
     if settings.gfxmod:
         patches.aesthetics.gfxMod(rom, os.path.join(os.path.dirname(__file__), "gfx", settings.gfxmod))
 

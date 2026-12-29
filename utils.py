@@ -218,6 +218,15 @@ def randomOrdinal(min: int, max: int, rnd: random.Random) -> str:
 def randomNumber(min: int, max: int, rnd: random.Random) -> str:
 	return str(rnd.randrange(min, max))
 
+_DEFAULT_NAMES = dict(_NAMES)
+
+
+def resetReplacementNames() -> None:
+    """The web version keeps running between seeds, so the names of an earlier graphics mod would stay."""
+    _NAMES.clear()
+    _NAMES.update(_DEFAULT_NAMES)
+
+
 def setReplacementName(key: str, value: str) -> None:
     _NAMES[key] = value
 

@@ -1,6 +1,6 @@
 import os
 import binascii
-from assembler import ASM, Assembler
+from assembler import ASM, Assembler, const
 from utils import formatText
 
 
@@ -45,6 +45,17 @@ def addBank3E(rom, seed, settings):
     """))
 
     my_path = os.path.dirname(__file__)
+    # 3D:3200-3FFF: short item names (reserved in romTables.py)
+    names = Assembler()
+    names.processFile(os.path.join(my_path, "bank3e.asm"), "itemnames.asm", base_address=0x7200, bank=0x3D)
+    names.link()
+    for section in names.getSections():
+        assert section.bank == 0x3D and section.base_address == 0x7200
+        assert len(section.data) <= 0xE00, "Item names are too long"
+        assert not any(rom.banks[0x3D][0x3200:0x4000])
+        rom.banks[0x3D][0x3200:0x3200 + len(section.data)] = section.data
+    const("SHOP_ITEM_NAME_POINTERS", names.getLabel("ShopItemNamePointers")[0])
+
     asm = Assembler()
     asm.processFile(os.path.join(my_path, "bank3e.asm"), "main.asm", base_address=0x4000, bank=0x3E)
     asm.link()
@@ -54,11 +65,17 @@ def addBank3E(rom, seed, settings):
         assert len(section.data) < 0x2F00
         rom.banks[section.bank][0:len(section.data)] = section.data
 
-    # 3E:3E80-3EFF: floor buttons per room (no space left in the section above)
+    # 3E:3E80-3F3F: floor buttons per room (no space left in the section above)
     with open(os.path.join(my_path, "bank3e.asm", "dungeonbuttons.asm"), encoding="utf-8") as f:
         code = ASM(f.read(), 0x7E80)
-    assert len(code) // 2 <= 0x180, "dungeonbuttons.asm: too long"
+    assert len(code) // 2 <= 0xC0, "dungeonbuttons.asm: too long"
     rom.patch(0x3E, 0x3E80, "00" * (len(code) // 2), code)
+
+    # 3E:3F40-3FFF: where Link arrives after going through a shuffled door
+    with open(os.path.join(my_path, "bank3e.asm", "doorarrival.asm"), encoding="utf-8") as f:
+        code = ASM(f.read(), 0x7F40)
+    assert len(code) // 2 <= 0xC0, "doorarrival.asm: too long"
+    rom.patch(0x3E, 0x3F40, "00" * (len(code) // 2), code)
 
     # Setup 0x13 entity handler
     addr, bank = asm.getLabel("NightmareMinibossHandler")

@@ -324,7 +324,7 @@ def links(holes):
 # ---------- ROM ----------
 TABLE_BANK = 0x37
 TABLE_START = 0x3C00   # $7C00, hinter der Tür-Tabelle (patches/doorShuffle.py)
-TABLE_SIZE = 0x3FF    # das letzte Byte der Bank ist der Sidescroller-Merker (doorshuffle/sidescroll.py)
+TABLE_SIZE = 0x200    # bis $7DFF, danach Umrechnungen für die Ankunft (CLASS_START in patches/doorShuffle.py)
 
 
 def pixel(x, y):

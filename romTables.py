@@ -69,7 +69,7 @@ class RoomOverflow:
         The game side of this is patched in by patchRoomLoader.
     """
     BANKS = (0x3C, 0x3D)
-    STORAGE = ((0x3C, 0x2C00, 0x4000), (0x3D, 0x2600, 0x4000))
+    STORAGE = ((0x3C, 0x2C00, 0x4000), (0x3D, 0x2600, 0x3200))   # 3D:3200-3FFF: item names (patches/bank3e.py)
     CODE_ADDR = 0x00E0
     # Room identity (patches/roomMix.py): a room that was moved to another place keeps its original number and dungeon
     # for all code that checks for specific rooms or dungeons. Table in bank $3C: original room (low byte) and map,

@@ -1,6 +1,7 @@
 """Door Shuffle: schreibt das neue Raster und die Türen in die ROM."""
 from roomEditor import RoomEditor, Object, ObjectHorizontal, ObjectVertical, ObjectWarp, INDOOR_MACROS
 from assembler import ASM
+import math
 
 FACE_WALL = {"O": 0x21, "U": 0x22, "L": 0x23, "R": 0x24}
 OBJ = {
@@ -127,7 +128,81 @@ def _apply_doors(rom, lay):
 
 
 
-def _table_entries(lay):
+CLASS_START = {"OU": 0x1D00, "LR": 0x3E00}   # Bank $37, $5D00/$7E00: Umrechnungen für die Ankunft (patches/bank3e.asm/doorarrival.asm)
+MAX_CLASSES = 62   # je Richtung: 6 Bit in den Flags, 0 = genau in die Mitte, 63 läge auf dem letzten Byte der Bank (Merker in sidescroll.py)
+SOLID = {0x01, 0x30, 0x60}
+FLOOR = {0x00, 0x04, 0x05}   # Boden, Schalterblöcke, flaches Wasser: hier darf Link ankommen
+
+
+def _arrival_class(data, room, s_src, s_dst, typ, center):
+    """Umrechnung von der Lage im verlassenen Durchgang (s_src) auf den Zieldurchgang (s_dst), 8 Bytes (doorarrival.asm) oder None.
+    Anteilig: links bleibt links, rechts bleibt rechts. Am Rand steckt Link so tief in der Wand wie vorher (Wallclip), aber nur, wenn
+    drüben auch eine Wand ist und nicht z.B. Wasser. room: (Kacheln, Physik) des Zielraums."""
+    widths = getattr(data, "WIDTHS", {})
+
+    def width(s):   # Türen: zwei Kacheln breit, der Durchgang darin aber nur eine
+        return widths.get(s[0], 2) if s[3] == "opening" and typ != "bomb" else 1
+
+    # Links Prüfpunkte (02:6E15): Beim Drücken zur Seite 4 und 11, in der Höhe 9 und 12, beim Laufen quer dazu 6 und 9 bzw. 6 und 15.
+    # Daraus: äußerste Stelle vor / nach der Mitte und wie viel davon Wandtiefe ist.
+    if s_dst[2] in "LR":
+        depth, before, after, screen = 3, 1, -5, (0x18, 0x78)
+    else:
+        depth, before, after, screen = 2, -2, -2, (0x10, 0x90)
+    ws, wd = width(s_src) * 8, width(s_dst) * 8
+    src_low, src_high = ws + before, ws + after
+    low, high = wd + before, wd + after
+    n_low, n_high = low - depth, high - depth     # ohne Wandtiefe
+
+    tiles, physics = room
+    first = s_dst[4][0]
+
+    def kind(k):
+        if not 0 <= k < (8 if s_dst[2] in "LR" else 10):
+            return None      # Bildschirmrand
+        x, y = next(_edge_cells(s_dst[2], k, k))
+        return physics[tiles[x + y * 10]]
+
+    def wall(k):
+        p = kind(k)
+        return p in SOLID or p is not None and 0xD0 <= p <= 0xDF
+
+    if s_dst[3] == "opening" and typ != "bomb":
+        # Nur dort ankommen, wo im Durchgang Boden ist. Manche haben am Rand Kanten, tiefes Wasser oder Lava (z.B. D4 173 unten).
+        count = wd // 8
+        a = b = count // 2
+        if count % 2 == 0:
+            a -= 1
+        if kind(first + a) not in FLOOR or kind(first + b) not in FLOOR:
+            return None
+        while a > 0 and kind(first + a - 1) in FLOOR:
+            a -= 1
+        while b < count - 1 and kind(first + b + 1) in FLOOR:
+            b += 1
+        low, n_low = low - a * 16, n_low - a * 16
+        high, n_high = high - (count - 1 - b) * 16, n_high - (count - 1 - b) * 16
+        if not wall(first + a - 1):
+            low = n_low
+        if not wall(first + b + 1):
+            high = n_high
+    # Nicht an den Bildschirmrand (siehe _table_entries)
+    if center - low < screen[0]:
+        n_low = min(n_low, center - screen[0])
+        low = n_low
+    if center + high > screen[1]:
+        n_high = min(n_high, screen[1] - center)
+        high = n_high
+    lanes = getattr(data, "PEG_LANES", ())
+    if s_src[0] in lanes and s_dst[0] in lanes and wd > 16:
+        n_low = n_high = 0   # Schalterblöcke geben die Spur vor, drüben trennen sie links und rechts: ohne Wandtiefe in die Mitte
+    if n_low < 0 or n_high < 0 or n_low + n_high < 0:
+        return None
+    span_src, span_dst = src_low + src_high - 2 * depth, n_low + n_high
+    g = math.gcd(span_src, span_dst)
+    return bytes([src_low, depth, span_src, span_dst // g, span_src // g, n_low, low, high])
+
+
+def _table_entries(lay, classes, tiles):
     data = lay.data
     slots = getattr(getattr(lay, "full", None), "slots", None) or {}   # "Full": Raum -> Platz
     # 2) Übergangstabelle für den ASM-Patch (siehe patches/bank3e.asm/doorshuffle.asm)
@@ -174,19 +249,10 @@ def _table_entries(lay):
     for src, dst, typ, lo, hi in exits:
         _, s_src = lay.slot(src)
         _, s_dst = lay.slot(dst)
-        _, _, center = span(s_dst, typ)
-        # Breiter Durchgang auf beiden Seiten: Link behält seinen Abstand zur Mitte, höchstens so weit, wie der schmalere breit ist
+        _, _, middle = span(s_dst, typ)
         _, _, src_center = span(s_src, typ)
-        room = 0
-        if s_src[3] == s_dst[3] == "opening" and dst not in getattr(data, "ARRIVAL_SHIFT", {}) and dst not in getattr(data, "ARRIVAL_EXACT", ()):
-            widths = getattr(data, "WIDTHS", {})
-            room = min(widths.get(src, 2), widths.get(dst, 2)) * 8 - 8
-            low, high = (0x18, 0x78) if s_dst[2] in "LR" else (0x10, 0x90)   # wie unten: nicht direkt an den Bildschirmrand
-            room = max(0, min(room, center - low, high - center, getattr(data, "ARRIVAL_ROOM", {}).get(dst, 0xFF))) // 8
-            if {src, dst} <= getattr(data, "PEG_LANES", set()):
-                room = 0
         # ARRIVAL_SHIFT: Ankunftsstelle in Pixeln verschieben (z.B. D8 248 oben: sonst fällt Link in die Lava)
-        center += getattr(data, "ARRIVAL_SHIFT", {}).get(dst, 0)
+        center = middle + getattr(data, "ARRIVAL_SHIFT", {}).get(dst, 0)
         # Nicht direkt an den Bildschirmrand setzen, sonst berührt Link sofort den nächsten Übergang
         # (z.B. Balkon in Reihe 7 in D3): Y höchstens zwischen Reihe 6 und 7, X entsprechend.
         # ARRIVAL_EXACT: genau auf die Randkachel (der Übergang beginnt erst 4 Pixel weiter außen, 02:6CA2)
@@ -196,8 +262,16 @@ def _table_entries(lay):
             center = max(0x18, min(0x78, center))
         else:
             center = max(0x10, min(0x90, center))
-        flags = 1 if typ in ("key", "bomb") else room << 4
-        direction = EXIT_DIR[s_src[2]] | (src_center // 8 << 2 if room else 0)
+        cls = None
+        if center == middle and typ not in ("oneway", "drop", "loop") and getattr(data, "ARRIVAL_ROOM", {}).get(dst) != 0:
+            cls = _arrival_class(data, tiles(lay, dst), s_src, s_dst, typ, center)
+        known = classes["LR" if s_dst[2] in "LR" else "OU"]
+        number = known.setdefault(cls, len(known) + 1) if cls else 0
+        if number > MAX_CLASSES:   # kommt praktisch nicht vor: dann genau in die Mitte
+            del known[cls]
+            number = 0
+        flags = (1 if typ in ("key", "bomb") else 0) | number << 2
+        direction = EXIT_DIR[s_src[2]] | src_center // 8 << 2
         source = lay.slot_room(src)
         for r in (source, getattr(data, "ALT_ROOMS", {}).get(source)):   # D7: der Raum, der nach dem Einsturz hier liegt
             if r is not None:
@@ -209,7 +283,7 @@ def _table_entries(lay):
 
 TABLE_BANK = 0x37
 TABLE_START = 0x2000   # $6000
-TABLE_SIZE = 0x1C00    # bis $7BFF, danach die Loch-Tabelle (doorshuffle/dropdown.py)
+TABLE_SIZE = 0x1C00    # bis $7BFF, danach die Loch-Tabelle (doorshuffle/dropdown.py) und ab $7E00 Umrechnungen (CLASS_START)
 
 
 MINIBOSS_PORTAL_ROOM = {1: 0x111, 2: 0x128, 3: 0x145, 4: 0x164, 5: 0x193, 6: 0x1C5, 7: 0x228, 8: 0x23F}
@@ -290,15 +364,25 @@ def apply(rom, layouts):
     """layouts: Dungeon-Nummer -> DoorLayout. Bei "Basic" bleiben die Räume an ihrer Original-Position im
     Raster, bei "Full" werden sie erst ganz am Ende umgelegt (patches/roomMix.py)."""
     table = bytearray()
+    classes = {"OU": {}, "LR": {}}
+    physics = bytes(rom.banks[0x08][0x0BD4:0x0CD4])   # Räume in Gebäuden
+
+    def tiles(lay, sid):
+        return RoomEditor(rom, lay.slot_room(sid)).getTileArray(), physics
+
     for nr, lay in sorted(layouts.items()):
         _apply_doors(rom, lay)
-        table += _table_entries(lay)
+        table += _table_entries(lay, classes, tiles)
     table += b"\x80"   # Tabellenende (nicht $FF: das ist die Karten-Nummer der Farb-Dungeon)
     # Tabelle in den freien Bereich von Bank $37 (Original-ROM: ab $5CE3 nur Nullen)
     bank = rom.banks[TABLE_BANK]
     assert len(table) <= TABLE_SIZE, f"Door-Shuffle-Tabelle zu groß ({len(table)} Bytes, frei {TABLE_SIZE})"
     assert not any(bank[TABLE_START:TABLE_START + TABLE_SIZE]), "Bank $37 ab $6000 ist nicht mehr frei"
     bank[TABLE_START:TABLE_START + len(table)] = table
+    for axis, start in CLASS_START.items():
+        data = bytes(8) + b"".join(classes[axis])   # in der Reihenfolge ihrer Nummern
+        assert not any(bank[start:start + len(data)]), "Bank $37: Platz für die Umrechnungen ist nicht mehr frei"
+        bank[start:start + len(data)] = data
 
     # Lesehilfe in Bank 0 (rst $28): steht schon (patches/dungeonGfx.py, installReadHelper)
     import patches.dungeonGfx

@@ -6,14 +6,13 @@
 ;   +0 MapId (hMapId)
 ;   +1 Raum (hMapRoom) des Raums, der verlassen wird
 ;   +2 Bit 0-1 Bewegungsrichtung (0 rechts, 1 links, 2 hoch, 3 runter, wie wRoomTransitionDirection)
-;      Bit 2-6 Mitte dieses Ausgangs / 8 (Koordinate wie +3), nur wenn Bit 4-7 der Flags nicht 0 sind
+;      Bit 2-6 Mitte dieses Ausgangs / 8 (Koordinate wie +3)
 ;   +3 Koordinate von (Y bei rechts/links, X bei hoch/runter) - inklusive
 ;   +4 Koordinate bis - exklusive
 ;   +5 Zielposition im 8x8-Raster (wIndoorRoom des Zielraums)
 ;   +6 Mitte des Zieleingangs: neue Koordinate für Link im Zielraum (Y bzw. X)
 ;   +7 Flags: Bit 0 = Schloss (Schlüsseltür/Bombenwand) an diesem Ausgang
-;             Bit 4-7 (ohne Bit 1) = breiter Durchgang: Link behält seinen Abstand zur Mitte, höchstens so viele mal
-;             8 Pixel (0 = immer genau in die Mitte)
+;             Bit 2-7 (ohne Bit 1) = Nummer der Umrechnung (doorarrival.asm), 0 = immer genau in die Mitte
 ;             Bit 1 = Wechsel in einen anderen Dungeon (Warp statt Scrollen). Dann gilt:
 ;             +5 = Zielraum (hMapRoom), Bit 4-7 der Flags = Ziel-MapId (0-15)
 
@@ -106,42 +105,7 @@ DoorShuffleFind:
         and  a ; Carry löschen
         ret
 
-; Neue Koordinate für Link. hl zeigt auf +6 des Eintrags, b = seine Koordinate beim Verlassen. Ausgabe: a
-DoorShuffleArrival:
-        push de
-        call DoorShuffleRead
-        ld   d, a        ; Mitte des Zieleingangs
-        inc  l
-        call DoorShuffleRead
-        and  $F0
-        srl  a
-        ld   e, a        ; größter erlaubter Abstand in Pixeln (0: immer genau in die Mitte)
-        ld   a, l
-        sub  $05         ; +2: Mitte des verlassenen Ausgangs
-        ld   l, a
-        call DoorShuffleRead
-        and  $7C
-        add  a, a
-        ld   h, a
-        ld   a, b
-        sub  h           ; Abstand zur Mitte
-        jr   c, .before
-        cp   e
-        jr   c, .addIt
-        ld   a, e
-.addIt:
-        add  a, d
-        pop  de
-        ret
-.before:
-        add  a, e        ; Übertrag: Abstand ist kleiner als erlaubt
-        jr   c, .inside
-        xor  a
-.inside:
-        add  a, d
-        sub  e
-        pop  de
-        ret
+; Neue Koordinate für Link: DoorShuffleArrival steht in doorarrival.asm (3E:7F40, hier ist kein Platz mehr)
 
 DoorShuffleIndoorIncrement:
         db   $01, $FF, $F8, $08
@@ -176,7 +140,7 @@ DoorShuffleTransition:
         ld   [$DBAE], a ; wIndoorRoom
         pop  hl
         pop  bc
-        call DoorShuffleArrival ; neue Koordinate
+        call $7F40       ; DoorShuffleArrival: neue Koordinate
         ld   b, a
         ld   a, c
         cp   $02

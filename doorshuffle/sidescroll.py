@@ -480,13 +480,14 @@ def from_rom(rom, mode, with_connector=False):
         stairs = {}
     plan = shuffle(None, mode)
     plan.stairs7 = sorted({tuple(sorted((r, "%03X" % _warp(rom, int(r, 16))[1]))) for pair in STAIRS7 for r in pair})
+    for d in SECTIONS:   # auch die Treppen ohne eigene Sektion: An ihnen kann ebenso eine hängen (z.B. D3 14C)
+        stairs.update({sec.stair_room(end): (sec, end) for sec in plan.direct_of(d) for end in "LR"})
     if with_connector and mode == "mixed":
         plan.with_connector = True
         stairs[0x10B] = (CONNECTOR, "R")
         plan.connector = stairs[_warp(rom, CONNECTOR.right)[1]]
     plan.pairs = [(d, stairs[_warp(rom, sec.left)[1]], stairs[_warp(rom, sec.right)[1]], sec) for d, secs in SECTIONS.items() for sec in secs if mode == "mixed"]
-    for d in SECTIONS:   # direkte Verbindungen: Treppen, die gleich zu einer anderen Treppe führen
-        stairs.update({sec.stair_room(end): (sec, end) for sec in plan.direct_of(d) for end in "LR"})
+    # direkte Verbindungen: Treppen, die gleich zu einer anderen Treppe führen
     for d in SECTIONS:
         mine = sorted(r for r, (sec, _) in stairs.items() if sec.dungeon == d)
         found = [(r, t) for r, t in ((r, _warp(rom, r)[1]) for r in mine) if t in stairs and r < t]

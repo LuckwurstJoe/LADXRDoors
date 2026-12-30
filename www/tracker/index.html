@@ -107,6 +107,11 @@ select.btn{padding:4px 6px}
 .door .mk{pointer-events:none}
 .door.k-stairs{border-radius:3px;border-color:#c9a0ff;border-style:dashed}
 .door.k-stairs.done{border-style:solid}
+/* Wegsuche: Nummer des Schritts am Ausgang; der nächste Ausgang leuchtet */
+.door[data-step]{z-index:6}
+.door[data-step]::after{content:attr(data-step);position:absolute;inset:-1px;border-radius:50%;background:#14161b;border:1px solid #ff9f43;color:#ff9f43;font-size:9px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.door.next{z-index:7;box-shadow:0 0 0 4px #ff9f43,0 0 16px 6px #ff9f43}
+.door.next::after{background:#ff9f43;color:#14161b;font-size:11px}
 .door.s-T .lab,.door.s-H .lab,.door.s-S .lab{top:18px}
 .door.k-nm{border-color:#f2c14e;border-width:3px}
 .door.k-hole{border-color:#5fd0b5;border-style:dashed}
@@ -250,7 +255,7 @@ de:{
   needs:x=>`braucht ${x}`,defeat:x=>`Gegner besiegen (${x})`,reqLock:"Schlüsseltür (kleiner Schlüssel)",reqBomb:"Bombenwand (Bomben)",
   reqNightmare:"Boss-Tür (Nightmare Key)",reqMiniboss:"Miniboss besiegen",reqBoss:"Boss besiegen",reqSwitch:"Kristallschalter schlagen",reqPillar:"Eisenkugel zur Säule bringen",reqCollapse:"alle 4 Säulen umgeworfen",reqToak:"Drei Gleiche besiegen, ohne Etagenwechsel zur Truhe (Fanghaken)",
   rGone:x=>`${x} ist gerade nicht erreichbar.`,rNoTargets:"Kein erreichbares Ziel.",wayHere:"Hierher navigieren",reached:x=>`Ziel erreicht: ${x}`,notReachable:"gerade nicht erreichbar",roomTitle:r=>`Raum ${r}`,
-  rWithItems:"Mit deinen Items vom Autotracker geprüft (Logik: normal).",rNoItems:"Ohne Item-Prüfung: Der Autotracker liefert gerade keine Items.",
+  reqWalked:"außerhalb der Logik, bist du aber schon gelaufen",rWithItems:"Mit deinen Items vom Autotracker geprüft (Logik: normal).",rNoItems:"Ohne Item-Prüfung: Der Autotracker liefert gerade keine Items.",
 
   modeFull:"Full / Grouped",
   bRom:"ROM laden",bRomT:"Nur für Full: die gespielte ROM laden, damit der Autotracker die Räume erkennt. Sie bleibt auf deinem Rechner.",
@@ -340,7 +345,7 @@ en:{
   needs:x=>`needs ${x}`,defeat:x=>`defeat enemies (${x})`,reqLock:"key door (small key)",reqBomb:"bombable wall (bombs)",
   reqNightmare:"nightmare door (Nightmare Key)",reqMiniboss:"defeat the miniboss",reqBoss:"defeat the boss",reqSwitch:"hit the crystal switch",reqPillar:"carry the iron ball to the pillar",reqCollapse:"all 4 pillars knocked down",reqToak:"defeat the Three of a Kind, reach the chest without changing floors (hookshot)",
   rGone:x=>`${x} is not reachable right now.`,rNoTargets:"No reachable target.",wayHere:"Navigate here",reached:x=>`Destination reached: ${x}`,notReachable:"not reachable right now",roomTitle:r=>`Room ${r}`,
-  rWithItems:"Checked against your items from the autotracker (logic: normal).",rNoItems:"Items not checked: the autotracker is not sending items.",
+  reqWalked:"not in logic, but you have already walked it",rWithItems:"Checked against your items from the autotracker (logic: normal).",rNoItems:"Items not checked: the autotracker is not sending items.",
 
   modeFull:"Full / Grouped",
   bRom:"Load ROM",bRomT:"Full only: load the ROM you are playing so the autotracker can identify the rooms. It stays on your computer.",
@@ -928,6 +933,35 @@ function renderDoors(){
     const u=unitOf(k);
     de.title=`${exitName(dr)}${dr.nr?" · #"+dr.nr:""}\n${KIND[dr.kind]||dr.kind}${m?"\n"+tr("marked",tr("mk_"+m)+(needsOf(k).length?": "+needsOf(k).map(itemLabel).join(" + "):"")):""}${connsOf(k).length?"\n"+tr("connectedTo",connsOf(k).map(x=>exitName(doorOf(partner(x,k)))).join(", ")):""}${c&&dr.kind==="stairs"?"\n"+(isDirect(c)?tr("spDirect"):c.sec?tr("spVia",secLabel(c)):tr("spUnknownSec")):""}`;
   }
+  placeLabels();
+}
+// Beschriftungen dicht beieinander liegender Ausgänge auseinanderrücken: keine verdeckt eine andere oder einen Ausgangspunkt
+function placeLabels(){
+  const cross=(p,q)=>p[0]<q[2]&&q[0]<p[2]&&p[1]<q[3]&&q[1]<p[3];
+  const jobs=[];   // erst alles messen, dann verschieben
+  for(const tile of world.querySelectorAll(".tile")){
+    const u=UNITS[tile.dataset.id],labs=[],dots=[];
+    for(const de of tile.querySelectorAll(".door")){
+      const dr=doorOf(de.dataset.key),l=de.querySelector(".lab");dots.push([dr.x-9,dr.y-9,dr.x+9,dr.y+9,dr.key]);
+      if(l)labs.push({l,dr,w:l.offsetWidth,h:l.offsetHeight});}
+    if(labs.length>1){const hd=tile.querySelector(".hdr");jobs.push({labs,dots,hdr:[0,-22,hd?hd.offsetWidth:0,-1]});}
+  }
+  for(const {labs,dots,hdr} of jobs){
+    const placed=[];
+    for(const q of labs){   // Grundstellung wie im CSS: nach innen
+      const {dr,w,h}=q,s=dr.side;
+      q.x=s==="L"?dr.x+9:s==="R"?dr.x-9-w:dr.x-w/2;q.y=s==="L"||s==="R"?dr.y-h/2:s==="U"?dr.y-9-h:dr.y+9;}
+    const free=(q,dx,dy)=>{const b=[q.x+dx,q.y+dy,q.x+dx+q.w,q.y+dy+q.h];
+      return !placed.some(p=>cross(b,p))&&!cross(b,hdr)&&!dots.some(d=>d[4]!==q.dr.key&&cross(b,d))?b:null;};
+    for(const q of labs){
+      const {dr,w,h}=q,s=dr.side,step=h+1,side=s==="L"||s==="R",out=s==="L"?-(w+18):s==="R"?w+18:0,up=s==="U"?h+18:-(h+18);
+      const tries=side?[[0,0],[0,step],[0,-step],[out,0],[0,2*step],[0,-2*step],[out,step],[out,-step]]
+        :[[0,0],[-w/2,0],[w/2,0],[0,up],[0,s==="U"?-step:step],[w/2,up],[-w/2,up],[0,s==="U"?-2*step:2*step]];
+      let hit=null;for(const [dx,dy] of tries){const b=free(q,dx,dy);if(b){hit=[dx,dy,b];break;}}
+      if(!hit)hit=[0,0,[q.x,q.y,q.x+w,q.y+h]];
+      placed.push(hit[2]);if(hit[0]||hit[1])q.l.style.transform=`translate(${hit[0]}px,${hit[1]}px)`;
+    }
+  }
 }
 
 function doorPos(k){const t=D().tiles[k.split("|")[0]];if(!t)return null;const dr=doorOf(k);return [t.x+dr.x,t.y+dr.y,dr.side];}
@@ -988,10 +1022,10 @@ function renderLines(){
     if(isNm(c.a)||isNm(c.b))h+=`<text class="lbl" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-6}" text-anchor="middle">${tr("link_nightmare")}</text>`;
     if(isStair(c.a))h+=`<text class="lbl" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-6}" text-anchor="middle">${tr("link_stairs")}${isDirect(c)?"":" · "+secLabel(c)}</text>`;
   }
-  const R=computeRoute();
+  const R=computeRoute(),nx=R&&R.steps?R.steps.find(q=>!q.sub):null;   // nächster Übergang kräftig, spätere blasser
   // Wegmarkierung immer in Laufrichtung zeichnen (vom verlassenen zum betretenen Ausgang), damit die Punkte zum Ziel laufen
   for(const c of d.conns){if(!R||!R.conns||!R.conns.has(c.id))continue;const out=R.conns.get(c.id);const a=doorPos(out),b=doorPos(partner(c,out));if(!a||!b)continue;
-    const p=curve(a,b);h+=`<path d="${p}" stroke="#ff9f43" stroke-width="9" opacity=".45" style="pointer-events:none"/><path class="ant" d="${p}" stroke="#fff" stroke-width="3"/>`;}
+    const p=curve(a,b),n=nx&&nx.key===out;h+=`<path d="${p}" stroke="#ff9f43" stroke-width="${n?12:7}" opacity="${n?.75:.3}" style="pointer-events:none"/><path class="ant" d="${p}" stroke="#fff" stroke-width="${n?3.5:2}" opacity="${n?1:.6}"/>`;}
   if(R&&R.links)for(const x of R.links){const l=x.l,fw=x.from===l.a;const a=fw?unitCenter(l.a,l.ar):unitCenter(l.b,l.br),b=fw?unitCenter(l.b,l.br):unitCenter(l.a,l.ar);if(!a||!b)continue;
     h+=`<path d="M${a[0]},${a[1]}L${b[0]},${b[1]}" stroke="#ff9f43" stroke-width="7" opacity=".45" style="pointer-events:none"/><path class="ant" d="M${a[0]},${a[1]}L${b[0]},${b[1]}" stroke="#fff" stroke-width="2.5"/>`;}
   renderRoute(R);
@@ -1389,13 +1423,25 @@ function computeRoute(){
       res.steps.push({tile:to,html:`<b>Save &amp; Quit</b> → <b>${tr("entrance")}</b>`});
     }else if(e.kind==="switch"){
       res.steps.push({tile:to,sub:true,html:`↳ ${UNITS[to].label}: ${tr("reqSwitch")}`});
+    }else if(e.walked&&!inLogic(e.src,p.from.split("|")[1],e.to.split("|")[1])){
+      res.steps.push({tile:to,sub:true,html:`↳ ${UNITS[to].label}: ${tr("reqWalked")}`});
     }else if(e.req){
       const t=reqText(e.src,e.req);if(t)res.steps.push({tile:to,sub:true,html:`↳ ${UNITS[to].label}: ${t}`});
     }
   }
   return res;
 }
+// Gibt es im Raum laut Logik überhaupt einen Weg (egal mit welcher Bedingung)?
+function inLogic(src,a,b){
+  const seen=new Set([a]),q=[a];
+  while(q.length){const n=q.pop();if(n===b)return true;
+    for(const [x,y,f,k] of DUNG[src].logic.inner)for(const [p,o,c] of [[x,y,f],[y,x,k]])if(p===n&&c!==false&&!seen.has(o)){seen.add(o);q.push(o);}}
+  return false;
+}
 function renderRoute(R){
+  for(const el of world.querySelectorAll(".door[data-step]")){delete el.dataset.step;el.classList.remove("next");}
+  if(R&&R.steps){let n=0;for(const s of R.steps){if(s.sub)continue;n++;if(!s.key)continue;   // Nummern wie in der Liste
+    const el=world.querySelector(`.door[data-key="${CSS.escape(s.key)}"]`);if(!el||el.dataset.step)continue;el.dataset.step=n;if(n===1)el.classList.add("next");}}
   for(const el of world.querySelectorAll(".tile.route,.tile.goal"))el.classList.remove("route","goal");
   if(R&&R.tiles)for(const id of R.tiles){const el=world.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);if(el)el.classList.add(id===R.target?"goal":"route");}
   const key=R?JSON.stringify([R.error,R.from,R.label,R.items,R.peg,R.steps&&R.steps.map(s=>s.html)]):"";

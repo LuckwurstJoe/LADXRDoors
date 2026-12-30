@@ -274,6 +274,8 @@ class RandomItemPlacer(ItemPlacer):
     def placeSpecificItem(self, item: str, rnd: random.Random) -> bool:
         # Random placement of a given item
         spot_options = [spot for spot in self._spots if item in spot.getOptions()]
+        if not spot_options:
+            raise Error("No spot left for %s" % (item))   # z.B. Schlüssel: neu würfeln statt Abbruch
         spot = rnd.choice(spot_options)
 
         spot.item = item

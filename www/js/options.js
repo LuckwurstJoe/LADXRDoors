@@ -441,6 +441,21 @@ var options =
   }
  },
  {
+  "key": "decoupled",
+  "category": "Doors",
+  "short_key": "!",
+  "label": "Decoupled",
+  "description": "Going back through a door usually leads to a different room than the one you came from. Every passage has its own way in and its own way out.\nKey doors, bombable walls, one-way doors and the Nightmare Key door stay connected in both directions. Stuck? Use Save & Quit.",
+  "aesthetic": false,
+  "default": false,
+  "visible_if": [
+   "doorshuffle",
+   "basic",
+   "grouped",
+   "full"
+  ]
+ },
+ {
   "key": "sidescrollers",
   "category": "Doors",
   "short_key": "z",

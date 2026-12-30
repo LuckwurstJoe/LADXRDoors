@@ -224,7 +224,7 @@ def _table_entries(lay, classes, tiles):
     for a, b, typ in lay.connections:
         # Auch Fall-Verbindungen bekommen beide Richtungen: kann man an der Fall-Stelle doch wieder hochgehen,
         # würde sonst der Original-Übergang greifen und in einen ganz anderen Raum führen (Logik zählt nur abwärts)
-        for src, dst in ((a, b),) if typ == "loop" else ((a, b), (b, a)):
+        for src, dst in ((a, b),) if typ in ("loop", "single") else ((a, b), (b, a)):
             _, s_src = lay.slot(src)
             lo, hi, _ = span(s_src, typ)
             exits.append([src, dst, typ, lo, hi])

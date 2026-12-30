@@ -22,6 +22,8 @@ With *Instrument rooms: Mixed* (all modes), the instrument is no longer right be
 
 Two more options work with all modes. *Sidescrollers* swaps the 2D sections below the stairs (*Sections only*), or also the stairs themselves (*Mixed*), so any staircase can lead to any other staircase of the same dungeon. Seven pairs have no 2D section in between and lead straight to each other. In the original these are the five pairs of D7 and two pairs in D3. *None* shuffles the stairs like *Mixed*, but removes the 2D sections altogether: every staircase leads straight to another one, and only the fights against Angler Fish and Evil Eagle remain in 2D. For this, the holes in Moldorm's room become normal pits, the key of D4 169 stays in its room, and D5 18D gets a staircase instead of the diving spot. With *Dropdowns: Mixed*, the holes on D7 2F lead to random spots, and the holes in the D1 boss room lead to the 2D section below it with every boss (except with *Sidescrollers: None*). With both on *Mixed*, that section comes out at a random staircase of D1, so falling down there can be the way forward.
 
+With *Decoupled*, going back through a door usually leads to a different room than the one you came from. Key doors, bombable walls, one-way doors and the Nightmare Key door stay connected both ways, and stairs are not affected. In the tracker, every connection then only counts in the direction of its arrow. It shows the ways out of the current room, and all ways in and out of a room when you point at it.
+
 ### What the door shuffle takes care of
 
 * **Solvable seeds.** Every layout is checked with the item logic before it is used. This includes keys, one-way passages, drops, switch states, miniboss portals and dungeon-specific puzzles such as the D7 pillars and ball.
@@ -41,7 +43,7 @@ The branch comes with a door tracker that runs in the browser. It shows the room
 
 In the web UI the tracker is available at `/tracker/`.
 
-If you play Basic with *Sidescrollers* or *Dropdowns*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
+If you play Basic with *Sidescrollers*, *Dropdowns* or *Decoupled*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
 
 To use the autotracker with Grouped or Full, load the ROM you are playing into the tracker once per seed (button *Load ROM*). The file is only read in your browser.
 

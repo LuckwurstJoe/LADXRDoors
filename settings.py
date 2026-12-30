@@ -208,6 +208,11 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
 [Grouped] Like full, but in three random groups of three dungeons. Which ones belong together is up to you to find out.
 [Full] Rooms are spread across all dungeons.
 The door for the Nightmare Key can be almost anywhere in its dungeon (not in dungeon 7). Lost the iron ball in dungeon 7? Save & Quit puts it back."""),
+            # The key is not a letter because all letters are taken
+            Setting('decoupled', 'Doors', '!', 'Decoupled', default=False,
+                description="""Going back through a door usually leads to a different room than the one you came from. Every passage has its own way in and its own way out.
+Key doors, bombable walls, one-way doors and the Nightmare Key door stay connected in both directions. Stuck? Use Save & Quit.""",
+                visible_if=['doorshuffle', "basic", "grouped", "full"]),
             Setting('sidescrollers', 'Doors', 'z', 'Sidescrollers', options=[('vanilla', '', 'Vanilla'), ('dungeon', '1', 'Sections only'), ('mixed', '2', 'Mixed'), ('none', '3', 'None')], default='vanilla',
                 old_short={'v': 'vanilla', 's': 'dungeon', 'm': 'mixed'},
                 description="""The staircases and the 2D sections below them.

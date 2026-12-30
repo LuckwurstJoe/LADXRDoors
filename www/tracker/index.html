@@ -67,6 +67,9 @@ select.btn{padding:4px 6px}
 .tile.ent .hdr{color:var(--accent)}
 .tile.route img.room{outline:3px solid #ff9f43}
 .tile.goal img.room{outline:4px solid #ff9f43;box-shadow:0 0 22px #ff9f43}
+#lines.dec .dl{display:none}
+#lines.dec.all .dl,#lines.dec .dl.on{display:inline}
+#lines.dec .dl.in path:not(.hit){stroke-dasharray:5 6;opacity:.6}
 #lines path.ant{stroke-dasharray:3 9;animation:ant .6s linear infinite;pointer-events:none}
 @keyframes ant{to{stroke-dashoffset:-24}}
 #routeQ{margin-left:6px;width:220px;height:20px;padding:0 8px;font-size:12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px}
@@ -99,6 +102,12 @@ select.btn{padding:4px 6px}
 .door[data-stuck=key]{--mk:#ffd21f}.door[data-stuck=nk]{--mk:#b04dff}.door[data-stuck=bomb]{--mk:#ff4d4d}.door[data-stuck=item]{--mk:#ff5fd2}.door[data-stuck=shutter]{--mk:#ff9a2e}.door[data-stuck=todo]{--mk:#5b9dff}
 .door.pending{box-shadow:0 0 0 4px var(--sel),0 0 12px var(--sel);background:var(--sel)}
 .door.target{box-shadow:0 0 0 3px #4ec3f299}
+.door.taken{opacity:.35}
+.door .lab .in{display:none;color:#9fd8ff}
+.door .lab.inonly{display:none}
+.tile:hover .door .lab .in{display:block}
+.tile:hover .door .lab{z-index:9;line-height:1.15}
+.tile:hover .door .lab.inonly{display:block}
 .door.flash{animation:fl .5s 3}
 @keyframes fl{50%{box-shadow:0 0 0 6px var(--sel)}}
 .door:hover{transform:scale(1.25)}
@@ -291,6 +300,7 @@ de:{
   spUnknown:"Weiß ich nicht",spPick:"2D-Sektion wählen …",spUsed:d=>`schon verbunden in ${d}`,spVia:s=>`über ${s}`,spUnknownSec:"Sektion unbekannt",
   spOnlyStairs:"Treppen lassen sich nur mit anderen Treppen verbinden.",logStairs:(a,b,s)=>`Treppe ${a} → ${s} → Treppe ${b}: verbunden`,
   spLR:"nach rechts",spRL:"nach links",spNone:"keine",reqPotroom:"Gegner im Topfraum besiegen",
+  mDec:"Decoupled (Hin- und Rückweg getrennt)",mDecAll:"Alle Pfeile zeigen",cfDec:"Hin- und Rückwege werden wieder zusammengelegt. Trotzdem ausschalten?",leadsTo:x=>`Führt nach ${x}`,comesFrom:x=>`Hier kommt man an von ${x}`,jumpFrom:x=>`Zum Herkunftsraum ${x} springen`,
   marked:m=>`Markiert: ${m}`,connectedTo:x=>`Verbunden mit ${x}`,clickCut:"Klick: Verbindung lösen",
   stTiles:"Kacheln",stDone:"Ausgänge erledigt",stConns:"Verbindungen",
   stPending:"Ziel-Ausgang oder Raum wählen · Esc bricht ab",stIdle:"Ausgang anklicken, um zu verbinden · Rechtsklick für Markierungen",
@@ -317,6 +327,7 @@ de:{
     <li><b>Autotracker:</b> Läuft der <a href="https://github.com/kbranch/Magpie-LADX-Autotracker" target="_blank">Magpie-LADX-Autotracker</a> mit deinem Emulator, trägt der Tracker jeden Raumwechsel über einen Rand selbst ein und springt auf den Tab des Dungeons, den du betrittst. Link erscheint als grüner Punkt. Treppen, Gruben und Warps werden nicht eingetragen.</li>
     <li><b>Full:</b> Räume aus anderen Raumgruppen laufen im Spiel unter einer fremden Nummer. Für den Autotracker daher einmal je Seed oben mit <b>ROM laden</b> die gespielte ROM öffnen. Der Tracker zeigt überall die Original-Nummern. Ohne Autotracker ist das nicht nötig.</li>
     <li><b>Weg zu Raum</b> (unten rechts, Taste <kbd>W</kbd>): Raumnummer tippen und ein Ziel aus der Liste wählen: einen Raum oder einen bestimmten Ausgang („10F links oben“). Die Liste zeigt nur, was du von deinem Standort (Link, sonst Eingang) mit deinen Items erreichst, inklusive getrennter Bereiche innerhalb eines Raums. Der Weg wird orange markiert und als Schrittliste gezeigt. Rechtsklick auf einen Ausgang oder einen Raum → „Hierher navigieren“ geht auch.</li>
+    <li><b>Decoupled</b> (Menü ⋯, bei Full und Grouped von selbst über „ROM laden“): Jede Verbindung gilt nur in Pfeilrichtung, den Rückweg trägst du getrennt ein. Erst den Ausgang anklicken, durch den du gegangen bist, dann den, an dem du angekommen bist. Zu sehen sind die Wege aus dem Raum, in dem Link steht. Zeigst du auf einen Raum, siehst du seine Wege hinaus (durchgezogen) und hinein (gestrichelt). Markierst du Schlüsseltür, Bombenwand oder Nightmare Key, gilt die Verbindung in beide Richtungen.</li>
     <li><b>Anordnen</b> (bzw. <b>Auto</b>: nach jeder neuen Verbindung von selbst) legt die Kacheln wie auf einer Karte zurecht, ohne Überlappungen.</li>
     <li>Linie anklicken löst die Verbindung. Kacheln ziehen zum Verschieben, Hintergrund ziehen zum Schwenken, Mausrad zum Zoomen.</li>
     <li><kbd>Esc</kbd> Auswahl abbrechen · <kbd>Strg+Z</kbd> rückgängig · <kbd>A</kbd> anordnen · <kbd>F</kbd> alles zeigen · <kbd>W</kbd> Weg suchen · <kbd>Tab</kbd> Raumliste</li>`,
@@ -381,6 +392,7 @@ en:{
   spUnknown:"Don't know",spPick:"Pick 2D section …",spUsed:d=>`already connected in ${d}`,spVia:s=>`via ${s}`,spUnknownSec:"section unknown",
   spOnlyStairs:"Stairs can only be connected to other stairs.",logStairs:(a,b,s)=>`stairs ${a} → ${s} → stairs ${b}: connected`,
   spLR:"to the right",spRL:"to the left",spNone:"none",reqPotroom:"defeat the enemies in the pot room",
+  mDec:"Decoupled (way in and way out differ)",mDecAll:"Show all arrows",cfDec:"Ways in and out will be merged again. Turn off anyway?",leadsTo:x=>`Leads to ${x}`,comesFrom:x=>`You arrive here from ${x}`,jumpFrom:x=>`Jump to origin room ${x}`,
   marked:m=>`Marked: ${m}`,connectedTo:x=>`Connected to ${x}`,clickCut:"Click: remove connection",
   stTiles:"Tiles",stDone:"Exits done",stConns:"Connections",
   stPending:"Pick the target exit or room · Esc cancels",stIdle:"Click an exit to connect · right-click for markers",
@@ -407,6 +419,7 @@ en:{
     <li><b>Autotracker:</b> while the <a href="https://github.com/kbranch/Magpie-LADX-Autotracker" target="_blank">Magpie LADX Autotracker</a> runs with your emulator, every room transition across an edge is recorded automatically, and the tracker switches to the tab of the dungeon you enter. Link shows up as a green dot. Stairs, pits and warps are not recorded.</li>
     <li><b>Full:</b> rooms from other room groups run under a different number in the game. For the autotracker, open the ROM you are playing once per seed with <b>Load ROM</b> at the top. The tracker always shows the original numbers. Without the autotracker this is not needed.</li>
     <li><b>Path to room</b> (bottom right, key <kbd>W</kbd>): type a room number and pick a target from the list: a room or a specific exit (“10F left top”). The list only shows what you can reach from your position (Link, otherwise the entrance) with your items, including separate parts of a room. The path is highlighted in orange and listed step by step. Right-click an exit or a room → “Navigate here” works too.</li>
+    <li><b>Decoupled</b> (menu ⋯, set by itself via “Load ROM” for Full and Grouped): every connection only counts in the direction of its arrow, the way back is a separate entry. Click the exit you went through first, then the one you arrived at. You see the ways out of the room Link is in. Point at a room to see its ways out (solid) and in (dashed). If you mark a key door, bombable wall or Nightmare Key, the connection works both ways.</li>
     <li><b>Arrange</b> (or <b>Auto</b>: after every new connection) lays the tiles out like a map, without overlaps.</li>
     <li>Click a line to remove the connection. Drag tiles to move them, drag the background to pan, use the mouse wheel to zoom.</li>
     <li><kbd>Esc</kbd> cancel selection · <kbd>Ctrl+Z</kbd> undo · <kbd>A</kbd> arrange · <kbd>F</kbd> show all · <kbd>W</kbd> find path · <kbd>Tab</kbd> room list</li>`,
@@ -817,7 +830,32 @@ function placedElsewhere(uid,nr){for(const k in S.dungeons){if(+k!==nr&&S.dungeo
 // Die Verbindung liegt immer als a = 1BD.O, b = Ziel und zählt beim Ziel nicht als dessen Verbindung (wie bei Landestellen).
 const LOOPS=new Set(["1BD.O"]);
 function isLoop(key){const d=key&&doorOf(key);return !!d&&LOOPS.has(d.id);}
-function connOf(dkey,nr){return D(nr).conns.find(c=>c.a===dkey||c.b===dkey&&!isLoop(c.a));}
+// Decoupled (doorshuffle/layout.py _decouple): Hin- und Rückweg gewöhnlicher Durchgänge führen in verschiedene Räume. Eine Verbindung mit
+// c.d gilt dann nur von a nach b. Schlösser (Schlüsseltür, Bombenwand, Nightmare Key) und Einbahnen bleiben Paare: Sobald ein Ende so
+// markiert ist, gilt sie wie sonst in beide Richtungen. Treppen, Löcher und die Tür zum Bossraum sind nie entkoppelt.
+const PAIRMK=new Set(["key","bomb","nk","oneway"]),NODIR=new Set(["stairs","hole","land","nm","dropin"]);
+function decOn(){return !!(ssBasic()?prefs.decB:prefs.decF);}
+function plainDoor(k){const d=doorOf(k);return !!d&&!NODIR.has(d.kind)&&!isLoop(k);}
+function canDir(a,b){return plainDoor(a)&&plainDoor(b);}
+function isDir(c){return !!c.d&&!PAIRMK.has(S.markers[c.a])&&!PAIRMK.has(S.markers[c.b]);}
+function fromOf(dkey,nr){return D(nr).conns.find(c=>c.b===dkey&&isDir(c));}   // wer hier ankommt
+function setDec(on){
+  if(decOn()===on)return;if(ssBasic())prefs.decB=on;else prefs.decF=on;pending=null;lastRouteKey=null;undo=[];
+  for(const d of Object.values(S.dungeons)){
+    if(on){for(const c of d.conns)if(canDir(c.a,c.b))c.d=1;continue;}   // a -> b ist die Richtung, in der man gelaufen ist
+    const used=new Set();d.conns=d.conns.filter(c=>{if(!c.d)return true;delete c.d;if(used.has(c.a)||used.has(c.b))return false;used.add(c.a);used.add(c.b);return true;});}
+  save();
+}
+// Wohin führt der Ausgang? Eine Verbindung, die nur hier endet, zählt nicht
+function connOf(dkey,nr){const l=D(nr).conns;return l.find(c=>c.a===dkey)||l.find(c=>c.b===dkey&&!isLoop(c.a)&&!isDir(c));}
+// Decoupled: nur die Pfeile des Raums unter der Maus zeigen, sonst die des Raums, in dem Link steht
+let hoverTile=null,hoverTimer=null;
+function focusTile(id){clearTimeout(hoverTimer);if(id){hoverTile=id;applyFocus();}else hoverTimer=setTimeout(()=>{if(hoverConn)return focusTile(null);hoverTile=null;applyFocus();},900);}
+function applyFocus(){
+  const f=hoverTile&&D().tiles[hoverTile]?hoverTile:prefs.auto&&AT.cur?AT.cur.uid:null;
+  svg.classList.toggle("dec",decOn());svg.classList.toggle("all",!!prefs.decAll);
+  for(const g of svg.querySelectorAll("g.dl")){g.classList.toggle("on",!!f&&(g.dataset.a===f||g.dataset.b===f&&(hoverTile===f||g.dataset.d!=="1")));g.classList.toggle("in",!prefs.decAll&&g.dataset.d==="1"&&g.dataset.a!==f);}
+}
 // Auf derselben Landestelle dürfen mehrere Löcher enden (auch aus verschiedenen Räumen): alle Verbindungen dorthin
 function connsOf(dkey){return D().conns.filter(c=>c.a===dkey||c.b===dkey);}
 function partner(c,dkey){return c.a===dkey?c.b:c.a;}
@@ -910,8 +948,8 @@ function renderTiles(){
       el.appendChild(de);
     }
     el.addEventListener("pointerdown",tileDown);
-    el.addEventListener("mouseenter",()=>hilite(id,true));
-    el.addEventListener("mouseleave",()=>hilite(id,false));
+    el.addEventListener("mouseenter",()=>{hilite(id,true);if(decOn())focusTile(id);});
+    el.addEventListener("mouseleave",()=>{hilite(id,false);if(decOn())focusTile(null);});
     world.appendChild(el);
   }
   renderDoors();renderLink();
@@ -925,7 +963,8 @@ function renderDoors(){
     if(!c&&STUCK.has(m))de.dataset.stuck=m;else delete de.dataset.stuck;
     de.style.setProperty("--c",c?c.color:"#555");
     de.classList.toggle("pending",pending===k);
-    de.classList.toggle("target",!!pending&&pending!==k&&(!c||dr.kind==="land"||isLoop(pending)||isLoop(k))&&dr.side===OPP[doorOf(pending).side]&&(dr.side!=="T"||!ssBasic()||st7(k)===st7(pending)));
+    de.classList.toggle("target",!!pending&&pending!==k&&(!c||dr.kind==="land"||isLoop(pending)||isLoop(k)||decOn()&&canDir(pending,k)&&isDir(c)&&!fromOf(k))&&dr.side===OPP[doorOf(pending).side]&&(dr.side!=="T"||!ssBasic()||st7(k)===st7(pending)));
+    const fr=fromOf(k);de.classList.toggle("taken",!!pending&&pending!==k&&decOn()&&!!fr&&canDir(pending,k));
     let lab="";
     if(prefs.labels==="nr"&&dr.nr)lab="#"+dr.nr;else if(prefs.labels==="side")lab=exitName(dr);
     if(c){const p=doorOf(partner(c,k));lab+=(lab?" → ":"→ ")+p.room;}
@@ -933,9 +972,10 @@ function renderDoors(){
     if(dr.kind==="hole"&&!lab)lab="↓?";
     if(!c&&needsOf(k).length)lab=(lab?lab+" · ":"")+needsOf(k).map(itemLabel).join(" + ");
     if(dr.kind==="land")lab="";
-    de.innerHTML=`<span class="mk">${m?MK[m][1]:""}</span>${lab?`<span class="lab">${lab}</span>`:""}`;
+    const inn=fr?`<span class="in">← ${doorOf(fr.a).room}</span>`:"";
+    de.innerHTML=`<span class="mk">${m?MK[m][1]:""}</span>${lab||inn?`<span class="lab${lab?"":" inonly"}">${lab}${inn}</span>`:""}`;
     const u=unitOf(k);
-    de.title=`${exitName(dr)}${dr.nr?" · #"+dr.nr:""}\n${KIND[dr.kind]||dr.kind}${m?"\n"+tr("marked",tr("mk_"+m)+(needsOf(k).length?": "+needsOf(k).map(itemLabel).join(" + "):"")):""}${connsOf(k).length?"\n"+tr("connectedTo",connsOf(k).map(x=>exitName(doorOf(partner(x,k)))).join(", ")):""}${c&&dr.kind==="stairs"?"\n"+(isDirect(c)?tr("spDirect"):c.sec?tr("spVia",secLabel(c)):tr("spUnknownSec")):""}`;
+    de.title=`${exitName(dr)}${dr.nr?" · #"+dr.nr:""}\n${KIND[dr.kind]||dr.kind}${m?"\n"+tr("marked",tr("mk_"+m)+(needsOf(k).length?": "+needsOf(k).map(itemLabel).join(" + "):"")):""}${fr?(c?"\n"+tr("leadsTo",exitName(doorOf(partner(c,k)))):"")+"\n"+tr("comesFrom",exitName(doorOf(fr.a))):c&&isDir(c)?"\n"+tr("leadsTo",exitName(doorOf(partner(c,k)))):connsOf(k).length?"\n"+tr("connectedTo",connsOf(k).map(x=>exitName(doorOf(partner(x,k)))).join(", ")):""}${c&&dr.kind==="stairs"?"\n"+(isDirect(c)?tr("spDirect"):c.sec?tr("spVia",secLabel(c)):tr("spUnknownSec")):""}`;
   }
   placeLabels();
 }
@@ -947,7 +987,7 @@ function placeLabels(){
     const u=UNITS[tile.dataset.id],labs=[],dots=[];
     for(const de of tile.querySelectorAll(".door")){
       const dr=doorOf(de.dataset.key),l=de.querySelector(".lab");dots.push([dr.x-9,dr.y-9,dr.x+9,dr.y+9,dr.key]);
-      if(l)labs.push({l,dr,w:l.offsetWidth,h:l.offsetHeight});}
+      if(l&&l.offsetWidth)labs.push({l,dr,w:l.offsetWidth,h:l.offsetHeight});}
     if(labs.length>1){const hd=tile.querySelector(".hdr");jobs.push({labs,dots,hdr:[0,-22,hd?hd.offsetWidth:0,-1]});}
   }
   for(const {labs,dots,hdr} of jobs){
@@ -997,6 +1037,15 @@ function arrowsAlong(a,b,col,s=7,sw=1.5){
     h+=`<polygon points="${x+ux*s},${y+uy*s} ${x-ux*s-uy*s*.8},${y-uy*s+ux*s*.8} ${x-ux*s+uy*s*.8},${y-uy*s-ux*s*.8}" fill="${col}" stroke="#14161b" stroke-width="${sw}" style="pointer-events:none"/>`;}
   return h;
 }
+// Pfeilspitzen auf der gebogenen Linie (wie curve)
+function arrowsCurve(a,b,col){
+  const dist=Math.hypot(b[0]-a[0],b[1]-a[1]),k=Math.min(160,Math.max(30,dist*.35)),da=DIR[a[2]],db=DIR[b[2]],s=6;
+  const P=[a,[a[0]+da[0]*k,a[1]+da[1]*k],[b[0]+db[0]*k,b[1]+db[1]*k],b];
+  const at=(t,i)=>{const u=1-t;return u*u*u*P[0][i]+3*u*u*t*P[1][i]+3*u*t*t*P[2][i]+t*t*t*P[3][i];};
+  let h="";for(const t of dist<120?[.55]:[.3,.55,.8]){const x=at(t,0),y=at(t,1),dx=at(t+.02,0)-at(t-.02,0),dy=at(t+.02,1)-at(t-.02,1),l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;
+    h+=`<polygon points="${x+ux*s},${y+uy*s} ${x-ux*s-uy*s*.9},${y-uy*s+ux*s*.9} ${x-ux*s+uy*s*.9},${y-uy*s-ux*s*.9}" fill="${col}" stroke="#14161b" stroke-width="1.2" style="pointer-events:none"/>`;}
+  return h;
+}
 function unitCenter(id,room){const t=D().tiles[id],u=UNITS[id];if(!t)return null;
   const c=room&&u.cells?u.cells.find(x=>x[2]===room):null;   // feste Verbindung an einem bestimmten Raum der Kachel
   return c?[t.x+c[0]*160+80,t.y+c[1]*128+64]:[t.x+u.w/2,t.y+u.h/2];}
@@ -1017,7 +1066,8 @@ function renderLines(){
   for(const c of d.conns){
     const a=doorPos(c.a),b=doorPos(c.b);if(!a||!b)continue;
     const p=curve(a,b),hl=hoverConn===c.id;
-    const ow=isLoop(c.a)||S.markers[c.a]==="oneway"?'marker-end="url(#arr)"':S.markers[c.b]==="oneway"?'marker-start="url(#arr)"':"";
+    h+=`<g class="dl" data-a="${c.a.split("|")[0]}" data-b="${c.b.split("|")[0]}" data-d="${isDir(c)?1:0}">`;
+    const ow=isDir(c)||isLoop(c.a)||S.markers[c.a]==="oneway"?'marker-end="url(#arr)"':S.markers[c.b]==="oneway"?'marker-start="url(#arr)"':"";
     h+=`<path d="${p}" stroke="#000" stroke-width="${hl?9:6}" opacity=".55" style="pointer-events:none"/>`;
     h+=`<path d="${p}" stroke="${c.color}" stroke-width="${hl?5.5:3.5}" ${ow} style="pointer-events:none"/>`;
     h+=`<path class="hit" data-c="${c.id}" d="${p}"><title>${tr("clickCut")}</title></path>`;
@@ -1025,6 +1075,8 @@ function renderLines(){
     if(isHole(c.a)){h+=arrowsAlong(a,b,c.color,6,1.2);h+=`<text class="lbl" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-6}" text-anchor="middle">${tr("link_hole")} ↓</text>`;}
     if(isNm(c.a)||isNm(c.b))h+=`<text class="lbl" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-6}" text-anchor="middle">${tr("link_nightmare")}</text>`;
     if(isStair(c.a))h+=`<text class="lbl" x="${(a[0]+b[0])/2}" y="${(a[1]+b[1])/2-6}" text-anchor="middle">${tr("link_stairs")}${isDirect(c)?"":" · "+secLabel(c)}</text>`;
+    if(isDir(c))h+=arrowsCurve(a,b,c.color);
+    h+="</g>";
   }
   const R=computeRoute(),nx=R&&R.steps?R.steps.find(q=>!q.sub):null;   // nächster Übergang kräftig, spätere blasser
   // Wegmarkierung immer in Laufrichtung zeichnen (vom verlassenen zum betretenen Ausgang), damit die Punkte zum Ziel laufen
@@ -1034,7 +1086,7 @@ function renderLines(){
     h+=`<path d="M${a[0]},${a[1]}L${b[0]},${b[1]}" stroke="#ff9f43" stroke-width="7" opacity=".45" style="pointer-events:none"/><path class="ant" d="M${a[0]},${a[1]}L${b[0]},${b[1]}" stroke="#fff" stroke-width="2.5"/>`;}
   renderRoute(R);
   if(pending&&lastMouse){const a=doorPos(pending);if(a){const m=toWorld(lastMouse[0],lastMouse[1]);h+=`<path d="M${a[0]},${a[1]}L${m[0]},${m[1]}" stroke="#4ec3f2" stroke-width="2" stroke-dasharray="5 4" style="pointer-events:none"/>`;}}
-  svg.innerHTML=h;
+  svg.innerHTML=h;applyFocus();
   for(const p of svg.querySelectorAll("path.hit")){
     p.onmouseenter=()=>{hoverConn=p.dataset.c;renderLines();hiliteConn(p.dataset.c,true);};
     p.onmouseleave=()=>{hoverConn=null;renderLines();hiliteConn(p.dataset.c,false);};
@@ -1078,8 +1130,11 @@ function connect(a,b,nosnap,extra){
   if(isStair(a)&&ssBasic()&&st7(a)!==st7(b)){toast(tr("spOnly7"));return;}
   if(!nosnap)snap();const d=D();
   if(isLoop(b))[a,b]=[b,a];
+  const one=decOn()&&canDir(a,b);if(one)extra={...(extra||{}),d:1};
+  const dir=one&&![a,b].some(k=>PAIRMK.has(S.markers[k]));   // sonst Paar wie immer
   const many=doorOf(b).kind==="land"||isLoop(a);   // Landestelle, Ziel von 1BD oben: vorhandene Verbindungen dorthin bleiben
-  d.conns=d.conns.filter(c=>c.a!==a&&(c.b!==a||isLoop(c.a))&&(many||c.a!==b&&(c.b!==b||isLoop(c.a))));
+  if(dir)d.conns=d.conns.filter(c=>isLoop(c.a)||c.a!==a&&c.b!==b&&(isDir(c)||c.b!==a&&c.a!==b));   // je Ausgang ein Ziel, je Ziel eine Herkunft
+  else d.conns=d.conns.filter(c=>c.a!==a&&(c.b!==a||isLoop(c.a))&&(many||c.a!==b&&(c.b!==b||isLoop(c.a))));
   for(const k of [a,b])if(S.markers[k]==="wall")delete S.markers[k];
   const c={id:"c"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),a,b,color:nextColor(),...(extra||{})};d.conns.push(c);
   pending=null;save();renderDoors();renderLines();renderStatus();renderTabs();renderPool();
@@ -1103,7 +1158,7 @@ function addTile(uid){
   let auto=null;
   if(pending){
     const side=doorOf(pending).side;
-    const cands=u.doors.filter(x=>x.side===OPP[side]&&!connOf(x.key));
+    const cands=u.doors.filter(x=>x.side===OPP[side]&&(decOn()&&canDir(pending,x.key)?!fromOf(x.key)&&(!connOf(x.key)||isDir(connOf(x.key))):!connOf(x.key)));
     placeTile(uid,pending,cands[0]);
     if(cands.length===1)auto=cands[0].key;
   }else placeTile(uid);
@@ -1249,7 +1304,7 @@ function routeSet(rname,ctx){
       continue;}
     const req=S.markers[cn.a]==="nk"||S.markers[cn.b]==="nk"?"NIGHTMARE":S.markers[cn.a]==="key"||S.markers[cn.b]==="key"?"LOCK":S.markers[cn.a]==="bomb"||S.markers[cn.b]==="bomb"?"BOMB":null;
     if(!(S.markers[cn.b]==="oneway"||da.kind==="dropin")){add(route,da.area,db.area,req);add(walk,da.area,db.area,req);}
-    if(!(S.markers[cn.a]==="oneway"||db.kind==="dropin"||isLoop(cn.a))){add(route,db.area,da.area,req);add(walk,db.area,da.area,req);}
+    if(!(isDir(cn)||S.markers[cn.a]==="oneway"||db.kind==="dropin"||isLoop(cn.a))){add(route,db.area,da.area,req);add(walk,db.area,da.area,req);}
   }
   if(sp.walkStairs)for(const q of srcs)for(const [a,c,f,k,kind] of DUNG[q].logic.fixed)if(kind==="stairs"&&!poolFixed(q,a,c,kind)&&!holeOff(a)){add(walk,a,c,f);add(walk,c,a,k);}
   for(const q of srcs)for(const a of DUNG[q].logic.switches)if(inTab(a))for(const s of [0,1])(walk[a+"|"+s]=walk[a+"|"+s]||[]).push(a+"|"+(1-s));
@@ -1338,7 +1393,7 @@ function buildGraph(){
       add(uo.src,doorOf(o).area,ub_.src,P.target,ub_.src,"NIGHTMARE",1,{kind:"door",conn:c,out:o,in:i});
       add(ub_.src,P.target,uo.src,doorOf(o).area,ub_.src,P.back,1,{kind:"door",conn:c,out:i,in:o});continue;}
     const mk=c.gone?null:S.markers[c.a]==="nk"||S.markers[c.b]==="nk"?"NIGHTMARE":S.markers[c.a]==="key"||S.markers[c.b]==="key"?"LOCK":S.markers[c.a]==="bomb"||S.markers[c.b]==="bomb"?"BOMB":null;   // gone: selbst durchgegangen, also offen
-    const ab=!(S.markers[c.b]==="oneway"||da.kind==="dropin"),ba=!(S.markers[c.a]==="oneway"||db.kind==="dropin"||isLoop(c.a));
+    const ab=!(S.markers[c.b]==="oneway"||da.kind==="dropin"),ba=!(isDir(c)||S.markers[c.a]==="oneway"||db.kind==="dropin"||isLoop(c.a));
     const na=mk?[]:needsOf(c.a),nb=mk?[]:needsOf(c.b);
     if(ab)add(ua.src,da.area,ub.src,db.area,na.length?"SS":tab,na.length?na:mk,1,{kind:"door",conn:c,out:c.a,in:c.b});
     if(ba)add(ub.src,db.area,ua.src,da.area,nb.length?"SS":tab,nb.length?nb:mk,1,{kind:"door",conn:c,out:c.b,in:c.a});
@@ -1609,19 +1664,26 @@ function fixTabs(){
       for(const i of neu)t.tiles[i]={x:Math.round(d.tiles[i].x+dx),y:Math.round(d.tiles[i].y)};}
     d.conns=d.conns.filter(c=>{const x=mv[c.a.split("|")[0]],y=mv[c.b.split("|")[0]];if(x===undefined&&y===undefined)return true;
       if(x!==y)return false;   // zwischen zwei Dungeons gibt es keine Verbindung
-      const t=S.dungeons[x],o=t.conns.find(q=>q.a===c.a&&q.b===c.b||q.a===c.b&&q.b===c.a);
+      const t=S.dungeons[x],o=t.conns.find(q=>q.a===c.a&&q.b===c.b||!isDir(c)&&q.a===c.b&&q.b===c.a);
       if(o){if(c.gone)o.gone=1;if(c.sec&&!o.sec){o.sec=c.sec;o.left=c.left;}}
-      else if(!connOf(c.a,x)&&!connOf(c.b,x))t.conns.push(c);
+      else if(!connOf(c.a,x)&&(isDir(c)?!fromOf(c.b,x):!connOf(c.b,x)))t.conns.push(c);
       return false;});
     for(const id in mv)delete d.tiles[id];}
   pending=null;for(const h of to){S.active=h;autoArrange();}
   S.active=act;lastRouteKey=null;save();renderAll();atLog(tr("logMoved",plan.length));return plan.length;
 }
-function setMixRooms(m,holes,ss,night,inst,h){
+// Decoupled? Führt in der Übergangstabelle ($37:6000) ein großer Teil der Türen nicht zurück, ist die ROM so gewürfelt. Nur dieses Ja/Nein wird benutzt
+function romDec(b){
+  const E=[],o0=0x37*0x4000+0x2000;for(let o=o0;b[o]!==0x80&&o<o0+0x1C00;o+=8)E.push([b[o],b[o+1],b[o+2]&3,b[o+5]]);
+  const at=(m,g)=>b[0x14*0x4000+(m===255?0x4E0:0x220+64*m)+g],has=new Set(E.map(e=>[e[0],e[1],e[2],at(e[0],e[3])].join()));
+  let no=0;for(const e of E)if(!has.has([e[0],at(e[0],e[3]),e[2]^1,e[1]].join()))no++;
+  return E.length>50&&no>E.length*.3;
+}
+function setMixRooms(m,holes,ss,night,inst,h,dec){
   const old=mixRooms(),other=old&&JSON.stringify(old)!==JSON.stringify(m);
   if(prefs.mode!=="full"){save();prefs.mode="full";setupStairs();loadState();}
   if(other&&Object.values(S.dungeons).some(d=>d.conns.length)&&confirm(tr("romNew"))){snap();S=fresh();pending=null;}
-  setDoorOpts(!!holes,ss||"mixed",!!night,!!inst);
+  setDoorOpts(!!holes,ss||"mixed",!!night,!!inst);setDec(!!dec);
   MIXR=m;try{localStorage.setItem(MIXKEY,JSON.stringify(m));}catch(e){}
   AT.last=null;AT.cur=null;AT.dungeon=null;ROUTE=null;RQ.value="";lastRouteKey=null;
   if(AT.state==="err"&&AT.tk==="atNeedRom")atSet("wait","atWaiting");
@@ -1630,7 +1692,7 @@ function setMixRooms(m,holes,ss,night,inst,h){
 }
 function romHoles(b,m){if(b[0x2*0x4000+0x1136]===0xFA)return false;
   for(let i=0x37*0x4000+0x3C00;b[i]!==0x80&&i<0x38*0x4000;i+=6){const sl=(b[i]===0xFF?0x300:b[i]>=6?0x200:0x100)+b[i+1];if((m[sl]??sl)!==0x21A)return true;}return false;}
-function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a),m=readMixRooms(b);if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2),readHosts(b));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
+function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a),m=readMixRooms(b);if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2),readHosts(b),romDec(b));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
   else alert(tr("romNoMix"));}).catch(()=>alert(tr("importFail")));}
 // Wege im Raum, die man schon gegangen ist: zählen für die Wegsuche ohne Bedingung (gespeichert im Tracker-Stand)
 function learnWalk(uid,a,b){const k=uid+"|"+a+">"+b;S.walked=S.walked||{};if(S.walked[k])return;S.walked[k]=1;save();lastRouteKey=null;atLog(tr("logWalked",a,b));}
@@ -1733,7 +1795,7 @@ function autoLink(p,c){
   if(tab==null)tab=dungeonFor(ua,p.slot);
   if(!DUNG[tab])return "?";
   const d=D(tab),ex=connOf(dA.key,tab);
-  if(ex&&partner(ex,dA.key)===dB.key){if(!ex.gone){ex.gone=1;save();lastRouteKey=null;}return tr("logKnown",exitName(dA)+" ↔ "+exitName(dB));}   // schon eingetragen
+  if(ex&&partner(ex,dA.key)===dB.key){if(!ex.gone){ex.gone=1;save();lastRouteKey=null;}return tr("logKnown",exitName(dA)+(isDir(ex)?" → ":" ↔ ")+exitName(dB));}   // schon eingetragen
   if(S.active!==tab){S.active=tab;pending=null;}
   snap();
   if(!d.tiles[ua])placeTile(ua);
@@ -1741,11 +1803,12 @@ function autoLink(p,c){
   const cn=connect(dA.key,dB.key,true);if(cn){cn.gone=1;save();}
   renderAll();ensureVisible(ub);
   for(const k of [dA.key,dB.key]){const el=world.querySelector(`.door[data-key="${CSS.escape(k)}"]`);if(el)el.classList.add("auto");}
-  return tr("logLinked",exitName(dA)+(dA.nr?" #"+dA.nr:"")+" ↔ "+exitName(dB)+(dB.nr?" #"+dB.nr:""));
+  return tr("logLinked",exitName(dA)+(dA.nr?" #"+dA.nr:"")+(cn&&isDir(cn)?" → ":" ↔ ")+exitName(dB)+(dB.nr?" #"+dB.nr:""));
 }
 function renderLink(){
   for(const el of world.querySelectorAll(".link,.herebox"))el.remove();
   for(const el of world.querySelectorAll(".tile.here"))el.classList.remove("here");
+  if(decOn())applyFocus();
   const c=AT.cur;if(!c||!prefs.auto)return;
   const el=world.querySelector(`.tile[data-id="${CSS.escape(c.uid)}"]`);if(!el)return;
   el.classList.add("here");
@@ -1767,10 +1830,12 @@ function doorCell(dr,id){
 function computeLayout(){
   const d=D(),ids=Object.keys(d.tiles),inTab=new Set(ids);
   // Kanten: echte Verbindungen (mit Richtung) und feste (Treppe, Portal, Boss-Tür)
+  const seen=new Set();
   const geo={},soft={};for(const id of ids){geo[id]=[];soft[id]=[];}
   for(const c of d.conns){
     const ua=c.a.split("|")[0],ub=c.b.split("|")[0];if(!inTab.has(ua)||!inTab.has(ub)||ua===ub)continue;
-    if(isStair(c.a)||isHole(c.a)||isLoop(c.a)){soft[ua].push(ub);soft[ub].push(ua);continue;}
+    const known=seen.has(ua)&&seen.has(ub);seen.add(ua);seen.add(ub);
+    if(isStair(c.a)||isHole(c.a)||isLoop(c.a)||isDir(c)&&known){soft[ua].push(ub);soft[ub].push(ua);continue;}
     const da=doorOf(c.a),db=doorOf(c.b);
     geo[ua].push({to:ub,from:da,dst:db});geo[ub].push({to:ua,from:db,dst:da});
   }
@@ -1929,7 +1994,7 @@ world.addEventListener("contextmenu",e=>{
   if(m)h+=`<div class="it" data-m=""><span class="ic"></span>${tr("mkRemove")}</div>`;
   if(c&&dr.kind==="stairs"&&!noSec(tabOfConn(c)))h+=`<div class="sep"></div><div class="it" data-a="sec"><span class="ic">▤</span>${tr("spPick")} (${secLabel(c)})</div>`;
   const cs=connsOf(k);
-  cs.forEach((x,i)=>{h+=`<div class="sep"></div><div class="it" data-a="jump" data-i="${i}"><span class="ic">⤳</span>${tr("jumpTo",doorOf(partner(x,k)).room)}</div><div class="it" data-a="cut" data-i="${i}"><span class="ic">✂</span>${tr("cut")}${cs.length>1?" ("+exitName(doorOf(partner(x,k)))+")":""}</div>`;});
+  cs.forEach((x,i)=>{const inc=isDir(x)&&x.b===k;h+=`<div class="sep"></div><div class="it" data-a="jump" data-i="${i}"><span class="ic">⤳</span>${tr(inc?"jumpFrom":"jumpTo",doorOf(partner(x,k)).room)}</div><div class="it" data-a="cut" data-i="${i}"><span class="ic">✂</span>${tr("cut")}${cs.length>1?" ("+(isDir(x)?inc?"← ":"→ ":"")+exitName(doorOf(partner(x,k)))+")":""}</div>`;});
   openMenu(e.clientX,e.clientY,h,it=>{
     if(it.dataset.a==="way")setRoute(wt);
     else if(it.dataset.a==="jump")jumpTo(k,cs[+it.dataset.i]);
@@ -2008,6 +2073,7 @@ document.getElementById("bMore").onclick=e=>{
   openMenu(r.left,r.bottom+4,
     `<div class="it" data-a="rd"><span class="ic">⟲</span>${tr("mReset",dname(S.active))}</div>`+
     `<div class="it" data-a="ra"><span class="ic">⟲</span>${tr("mResetAll")}</div><div class="sep"></div>`+
+    `<div class="it" data-a="de"><span class="ic">${decOn()?"☑":"☐"}</span>${tr("mDec")}</div>`+(decOn()?`<div class="it" data-a="da"><span class="ic">${prefs.decAll?"☑":"☐"}</span>${tr("mDecAll")}</div>`:"")+`<div class="sep"></div>`+
     (ssOn()?`<div class="it" data-a="ho"><span class="ic">${holePref()?"☑":"☐"}</span>${tr("mHoles")}</div>`+["mixed","none","dungeon","vanilla"].map(m=>`<div class="it" data-a="ss" data-s="${m}"><span class="ic">${ssMode()===m?"◉":"○"}</span>${tr("mSs_"+m)}</div>`).join("")+`<div class="sep"></div>`:"")+
     `<div class="it" data-a="ex"><span class="ic">⇩</span>${tr("mExport")}</div>`+
     `<div class="it" data-a="im"><span class="ic">⇧</span>${tr("mImport")}</div><div class="sep"></div>`+
@@ -2019,10 +2085,12 @@ document.getElementById("bMore").onclick=e=>{
       if(a==="ra"&&confirm(tr("cfResetAll"))){snap();if(!prefs.auto)setDoorOpts(holePref(),ssMode(),true);const act=S.active;S=fresh();S.active=act;pending=null;save();renderAll();fit();}
       if(a==="ho"&&(!holePref()||!Object.values(S.dungeons).some(d=>d.conns.some(c=>isHole(c.a)))||confirm(tr("cfHoles")))){setDoorOpts(!holePref(),ssMode());renderAll();}
       if(a==="ss"&&it.dataset.s!==ssMode()&&(it.dataset.s!=="vanilla"||!Object.values(S.dungeons).some(d=>d.conns.some(c=>isStair(c.a)))||confirm(tr("cfStairs")))){setDoorOpts(holePref(),it.dataset.s);renderAll();}
+      if(a==="de"&&(!decOn()||!Object.values(S.dungeons).some(d=>d.conns.some(c=>c.d))||confirm(tr("cfDec")))){setDec(!decOn());renderAll();}
+      if(a==="da"){prefs.decAll=!prefs.decAll;save();applyFocus();}
       if(a==="ab")about(true);
       if(a==="lg")showLog(true);
-      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S,...(prefs.mode==="full"&&mixRooms()?{mixRooms:mixRooms(),...(hosts()?{hosts:hosts()}:{})}:{}),...(ssBasic()?{holeB:holesOn(),ssB:ssMode()}:{holeMix:holesOn(),ssMode:ssMode()}),nightMix:nmOn(),instMix:instOn()},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
-      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode==="basic"?"basic":"full";}if(o.mode==="mix")o.mode="full";if(o.holeMix!==undefined&&prefs.mode==="full")prefs.holeMix=!!o.holeMix;if(o.mode==="full")prefs.ssMode=o.ssMode||"mixed";if(o.mode==="full")prefs.nightMix=!!o.nightMix;if(o.mode==="basic"){prefs.holeB=!!o.holeB;prefs.ssB=o.ssB||"vanilla";}if(o.mode==="full"||o.instMix)prefs.instMix=!!o.instMix;else if(o.mode)prefs.instMix=0;setupStairs();S=o.state||o;migrate();if(o.mode==="full"&&o.mixRooms){MIXR=o.mixRooms;try{localStorage.setItem(MIXKEY,JSON.stringify(MIXR));}catch(e){}setHosts(o.hosts);fixTabs();}pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
+      if(a==="ex"){const b=new Blob([JSON.stringify({mode:prefs.mode,state:S,...(prefs.mode==="full"&&mixRooms()?{mixRooms:mixRooms(),...(hosts()?{hosts:hosts()}:{})}:{}),...(ssBasic()?{holeB:holesOn(),ssB:ssMode()}:{holeMix:holesOn(),ssMode:ssMode()}),nightMix:nmOn(),instMix:instOn(),dec:decOn()},null,1)],{type:"application/json"});const l=document.createElement("a");l.href=URL.createObjectURL(b);l.download=`ladx-door-tracker-${prefs.mode}.json`;l.click();}
+      if(a==="im"){const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=()=>{const f=i.files[0];if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);snap();if(o.mode){prefs.mode=o.mode==="basic"?"basic":"full";}if(o.mode==="mix")o.mode="full";if(o.holeMix!==undefined&&prefs.mode==="full")prefs.holeMix=!!o.holeMix;if(o.mode==="full")prefs.ssMode=o.ssMode||"mixed";if(o.mode==="full")prefs.nightMix=!!o.nightMix;if(o.mode==="basic"){prefs.holeB=!!o.holeB;prefs.ssB=o.ssB||"vanilla";}if(o.mode==="full"||o.instMix)prefs.instMix=!!o.instMix;else if(o.mode)prefs.instMix=0;if(o.mode)prefs[prefs.mode==="full"?"decF":"decB"]=!!o.dec;setupStairs();S=o.state||o;migrate();if(o.mode==="full"&&o.mixRooms){MIXR=o.mixRooms;try{localStorage.setItem(MIXKEY,JSON.stringify(MIXR));}catch(e){}setHosts(o.hosts);fixTabs();}pending=null;save();renderAll();fit();}catch(err){alert(tr("importFail"));}});};i.click();}
     });
 };
 window.addEventListener("resize",()=>applyView());

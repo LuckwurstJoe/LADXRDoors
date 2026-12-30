@@ -275,6 +275,7 @@ class WorldSetup:
 
         if settings.doorshuffle != "none":
             import doorshuffle.layout
+            doorshuffle.layout.DECOUPLED = settings.decoupled
             if settings.doorshuffle == "basic" and (settings.sidescrollers != "vanilla" or settings.dropdowns == "mixed"):
                 import doorshuffle.sidescroll
                 import doorshuffle.basic

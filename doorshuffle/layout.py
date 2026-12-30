@@ -14,6 +14,8 @@ SUPPORTED = list(DATA)   # 0 = Farb-Dungeon; neue Dungeons hinten anhängen, dam
 OPPOSITE = {"O": "U", "U": "O", "L": "R", "R": "L"}
 CONVERTIBLE = {"door", "key", "bomb", "oneway", "nightmare"}   # nightmare: Ausgang oben im Boss-Vorraum (bossdoor.py)
 # Verbindungen, die nur mit Glitches gehen: zählen bei der Prüfung des Layouts nie
+ONE_WAY = ("oneway", "drop", "loop", "single")   # single: "Decoupled", nur von a nach b; b hat seine eigene Verbindung
+DECOUPLED = False
 GLITCH_REQS = {"SUPERJUMP", "TIGHTJUMP", "BOOTSFEATHER_HARD"}   # TIGHTJUMP: nur Hard-Logik und höher
 # Bedingungen, die Merker brauchen (siehe doorshuffle/logic.py). Ein Merker gilt bei der Prüfung erst,
 # wenn der Bereich erreicht ist, in dem er gesetzt wird (sonst Henne-Ei, z.B. Puzzle-Hinweis hinter der Puzzle-Treppe).
@@ -67,7 +69,7 @@ class DoorLayout:
         result = {}
         for a, b, typ in self.connections:
             result[a] = typ
-            if typ != "loop":   # Ziel einer Schleife behält den Typ seiner eigenen Verbindung
+            if typ not in ("loop", "single"):   # Ziel einer Schleife behält den Typ seiner eigenen Verbindung
                 result[b] = typ
         return result
 
@@ -685,7 +687,7 @@ def link_reqs(data, typ):
     if typ == "nightmare":   # (Tür, Bossraum)
         return "NIGHTMARE", data.BOSS_BACK
     req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
-    return req, False if typ in ("oneway", "drop", "loop") else req
+    return req, False if typ in ONE_WAY else req
 
 
 def _expand_pegs(data, edges):
@@ -892,7 +894,7 @@ def _door_graph(data, lay, locks, reverse, boss=True):
         for a, b, typ in key:
             if typ == "key" and not locks or typ == "nightmare" and not boss:
                 continue
-            both = typ not in ("oneway", "drop", "loop")
+            both = typ not in ONE_WAY
             for x, y in zip(slots[a], slots[b]):
                 if reverse:
                     x, y = y, x
@@ -1079,7 +1081,7 @@ def _route_reach(data, lay, spec, items):
         ub, sb = lay.slot(b)
         req = {"key": "LOCK", "bomb": "BOMB"}.get(typ)
         edges = expand((ua, sa[5]), (ub, sb[5]), req)
-        if edges and typ not in ("oneway", "drop", "loop"):
+        if edges and typ not in ONE_WAY:
             edges = edges + [(y, x) for x, y in edges]
         for x, y in edges:
             route[x] = route.get(x, ()) + (y,)
@@ -1319,6 +1321,55 @@ def _extra_exits(data, lay, rnd):
     return out
 
 
+def _decouple(data, lay, rnd, rounds=600):
+    """"Decoupled": Hin- und Rückweg gewöhnlicher Durchgänge führen in verschiedene Räume. Schlösser (Schlüsseltür, Bombenwand,
+    Nightmare-Tür), Drehwände und Sprünge bleiben Paare. Ausgehend vom gültigen Layout werden die Ziele so lange getauscht,
+    bis kein Rückweg mehr zum Hinweg gehört; jeder Schritt muss die Prüfung (_valid) bestehen."""
+    partners = _partners(data)
+    behind = data.__dict__.get("_behind_slots", ())
+    keep, arcs = [], []
+    for a, b, typ in lay.connections:
+        if typ in ("door", "shutter", "opening"):
+            arcs += [[a, b], [b, a]]
+        else:
+            keep.append((a, b, typ))
+    side = {}
+    for a, _ in arcs:
+        side.setdefault((lay.slot(a)[1][2], a in behind), []).append(a)
+    goal = dict(arcs)
+
+    def build(g):
+        return keep + [(a, g[a], "single") for a, _ in arcs]
+
+    def coupled(g):
+        return [a for a in g if g[g[a]] == a]
+
+    def ok(a, b):
+        return b in partners[a]
+    size = 8
+    for _ in range(rounds):
+        rest = coupled(goal)
+        if not rest:
+            break
+        new = dict(goal)
+        for a in rnd.sample(sorted(rest), min(size, len(rest))):
+            if new[new[a]] != a:
+                continue
+            pool = [c for c in side[lay.slot(a)[1][2], a in behind] if c != a and ok(a, new[c]) and ok(c, new[a]) and new[new[c]] != a
+                    and new[new[a]] != c]
+            if pool:
+                c = rnd.choice(pool)
+                new[a], new[c] = new[c], new[a]
+        lay.connections = build(new)
+        if len(coupled(new)) < len(rest) and _valid(data, lay):
+            goal = new
+            size = min(16, size + 2)
+        else:
+            size = max(1, size // 2)
+    lay.connections = build(goal)
+    lay.decoupled = len(coupled(goal)), len(goal)
+
+
 def generate(rnd, dungeon=1, bossdoors=False, instruments=False):
     data = DATA[dungeon]
     if bossdoors and dungeon != 7:
@@ -1348,6 +1399,8 @@ def generate_data(rnd, data, dungeon, attempts=20000):
                 break
             lay.connections = conns + _extra_exits(data, lay, rnd)
             if _valid(data, lay):
+                if DECOUPLED:
+                    _decouple(data, lay, rnd)
                 lay.dungeon = dungeon
                 return lay
     raise DoorShuffleFailed(f"Kein gültiges Layout für D{dungeon} gefunden")

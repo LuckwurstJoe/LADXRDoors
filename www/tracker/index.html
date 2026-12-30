@@ -107,11 +107,8 @@ select.btn{padding:4px 6px}
 .door .mk{pointer-events:none}
 .door.k-stairs{border-radius:3px;border-color:#c9a0ff;border-style:dashed}
 .door.k-stairs.done{border-style:solid}
-/* Wegsuche: Nummer des Schritts am Ausgang; der nächste Ausgang leuchtet */
-.door[data-step]{z-index:6}
-.door[data-step]::after{content:attr(data-step);position:absolute;inset:-1px;border-radius:50%;background:#14161b;border:1px solid #ff9f43;color:#ff9f43;font-size:9px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+/* Wegsuche: der nächste Ausgang leuchtet */
 .door.next{z-index:7;box-shadow:0 0 0 4px #ff9f43,0 0 16px 6px #ff9f43}
-.door.next::after{background:#ff9f43;color:#14161b;font-size:11px}
 .door.s-T .lab,.door.s-H .lab,.door.s-S .lab{top:18px}
 .door.k-nm{border-color:#f2c14e;border-width:3px}
 .door.k-hole{border-color:#5fd0b5;border-style:dashed}
@@ -765,6 +762,8 @@ function migrate(){
   const mapKey=k=>{const i=k.indexOf("|");const u=k.slice(0,i);return (AL[u]||u)+k.slice(i);};
   const valid=k=>{const [u,sl]=k.split("|");return !!(UNITS[u]&&UNITS[u].doorById[sl]);};
   S.markers=S.markers||{};S.needs=S.needs||{};
+  // Ältere Stände: Save & Quit wurde manchmal als Weg im Raum gelernt. Wege, die es laut Logik nicht gibt, einmalig verwerfen
+  if(!S.walkFix){S.walkFix=1;for(const k in S.walked||{}){const i=k.indexOf("|"),u=UNITS[k.slice(0,i)],[a,b]=k.slice(i+1).split(">");if(u&&!inLogic(u.src,a,b))delete S.walked[k];}}
   if(S.got)for(const [o,n] of [["7:oben|0","7:224|0"],["7:oben|1","7:220|0"],["7:oben|2","7:mitte|0"],["7:oben|3","7:mitte|1"]])if(o in S.got){S.got[n]=S.got[o];delete S.got[o];}
   for(const d of Object.values(S.dungeons))for(const c of d.conns||[])if(/\|S11352$/.test(c.b))c.b=c.b.replace("S11352","S11322");   // Landestelle in 113 verlegt (Bodenschalter)
   if(connOn())for(const d of Object.values(S.dungeons)){const t=d.tiles&&d.tiles["1:bossweg"],old=k=>k==="1:bossweg|10B.U"||k==="1:bossweg|T10B";
@@ -1371,8 +1370,8 @@ function solve(){
     while(dq.length){const n=dq.shift();
       for(const e of G.edges[n]||[]){if(e.portal&&!open.has(e.portal))continue;if(!reqOK(e.src,e.req,ctx))continue;
         const nd=dist[n]+e.w;if(dist[e.to]===undefined||nd<dist[e.to]){dist[e.to]=nd;prev[e.to]={from:n,e};if(e.w)dq.push(e.to);else dq.unshift(e.to);}}
-      // Gemischte Löcher können in Sackgassen führen: Was sonst nicht geht, über Save & Quit und den Eingang (weit hinten anstellen)
-      if(!dq.length&&holesOn()&&sq&&dist[sq]===undefined){dist[sq]=1000;prev[sq]={from:st.key,e:{to:sq,w:1000,kind:"sq"}};dq.push(sq);}}
+      // Einbahnen, Löcher und Pegs können in Sackgassen führen: Was sonst nicht geht, über Save & Quit und den Eingang (weit hinten anstellen)
+      if(!dq.length&&sq&&dist[sq]===undefined){dist[sq]=1000;prev[sq]={from:st.key,e:{to:sq,w:1000,kind:"sq"}};dq.push(sq);}}
     let added=false;
     for(const x of portals)if(!open.has(x)&&(dist[x+"|0"]!==undefined||dist[x+"|1"]!==undefined)){open.add(x);added=true;}
     for(const src of new Set(Object.keys(D().tiles).map(id=>UNITS[id].src)))DUNG[src].logic.flags.forEach(([a,flag,req],i)=>{
@@ -1439,9 +1438,8 @@ function inLogic(src,a,b){
   return false;
 }
 function renderRoute(R){
-  for(const el of world.querySelectorAll(".door[data-step]")){delete el.dataset.step;el.classList.remove("next");}
-  if(R&&R.steps){let n=0;for(const s of R.steps){if(s.sub)continue;n++;if(!s.key)continue;   // Nummern wie in der Liste
-    const el=world.querySelector(`.door[data-key="${CSS.escape(s.key)}"]`);if(!el||el.dataset.step)continue;el.dataset.step=n;if(n===1)el.classList.add("next");}}
+  for(const el of world.querySelectorAll(".door.next"))el.classList.remove("next");
+  const nx=R&&R.steps?R.steps.find(q=>!q.sub):null,ne=nx&&nx.key?world.querySelector(`.door[data-key="${CSS.escape(nx.key)}"]`):null;if(ne)ne.classList.add("next");
   for(const el of world.querySelectorAll(".tile.route,.tile.goal"))el.classList.remove("route","goal");
   if(R&&R.tiles)for(const id of R.tiles){const el=world.querySelector(`.tile[data-id="${CSS.escape(id)}"]`);if(el)el.classList.add(id===R.target?"goal":"route");}
   const key=R?JSON.stringify([R.error,R.from,R.label,R.items,R.peg,R.steps&&R.steps.map(s=>s.html)]):"";
@@ -1660,8 +1658,8 @@ function onLocation(room,x,y){
     // nicht der Ausgang, der gerade am nächsten liegt
     // Selbst gelaufen (auch außerhalb der Logik): vom Bereich, in dem man den Raum betreten hat, zum Ausgang -> merken
     if(!fall&&!s7&&prev.info&&info&&prev.info.uid!==info.uid&&res!==tr("logNoEdge")&&AT.arrArea&&AT.arrArea.uid===prev.info.uid){
-      const e=edgePair(prev,now),dA=e&&pickDoor(prev,e.sA);
-      if(dA&&dA.area!==AT.arrArea.area)learnWalk(prev.info.uid,AT.arrArea.area,dA.area);
+      const e=edgePair(prev,now),dA=e&&pickDoor(prev,e.sA),dB=e&&pickDoor(now,e.sB);   // ohne Gegenausgang war es keiner: Save & Quit oder Tod, Link steht unten im Eingangsraum
+      if(dA&&dB&&dA.area!==AT.arrArea.area)learnWalk(prev.info.uid,AT.arrArea.area,dA.area);
     }
     if(!s7)AT.arrArea=null;
     if(s7);else if(fall)AT.arrArea={uid:info.uid,area:fall.land.area};

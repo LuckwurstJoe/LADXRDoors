@@ -126,40 +126,39 @@ def read_from_rom(rom):
 def _read_layout(rom, data, mine, pos):
     DIR = {0: "R", 1: "L", 2: "O", 3: "U"}
     OPP = {"R": "L", "L": "R", "O": "U", "U": "O"}
-    if True:
-        slots = {}
-        for uname, u in data.UNITS.items():
-            for s in u["slots"]:
-                slots.setdefault((u["cells"][s[1]], s[2]), []).append(s)
-        lay = L.DoorLayout(data)
-        pairs = {}
-        for _, room_lo, d, lo, hi, target, coord, flags in mine:
-            side, flags = DIR[d & 3], flags & 1   # der Rest: Abstand zur Mitte (patches/doorShuffle.py)
-            room = next((r for r in set(pos.values()) | {r for r, _ in slots} if r & 0xFF == room_lo and (r, side) in slots), None)
-            dst_room = pos.get(target)
-            if room is None or dst_room is None:
-                continue
-            src = [s for s in slots[(room, side)] if lo <= _center(data, s) < hi or lo <= s[4][0] * 16 + 8 < hi]
-            dst = [s for s in slots.get((dst_room, OPP[side]), []) if coord in (_center(data, s), _center(data, s, True), _center(data, s, exact=False))]   # exact=False: ältere ROMs
-            if src and dst:
-                pairs[tuple(sorted((src[0][0], dst[0][0])))] = flags
-        conns = []
-        extra = set(getattr(data, "EXTRA_EXITS", ()))
-        for (a, b), flags in sorted(pairs.items()):
-            if a in extra or b in extra:
-                conns.append((a, b, "loop") if a in extra else (b, a, "loop"))
-                continue
-            t = L._plain_types(lay, [(a, b)])[0]
-            ka, kb = lay.slot(a)[1][3], lay.slot(b)[1][3]
-            if ka in L.CONVERTIBLE and kb in L.CONVERTIBLE:
-                t = (a, b, _rom_type(rom, lay, a, b, flags))
-                if t[2] == "oneway":
-                    # Einbahn wird als (unterer Raum oben, oberer Raum unten) gespeichert
-                    if lay.slot(a)[1][2] == "U":
-                        t = (b, a, "oneway")
-            conns.append(t)
-        lay.connections = conns
-        return lay
+    slots = {}
+    for uname, u in data.UNITS.items():
+        for s in u["slots"]:
+            slots.setdefault((u["cells"][s[1]], s[2]), []).append(s)
+    lay = L.DoorLayout(data)
+    pairs = {}
+    for _, room_lo, d, lo, hi, target, coord, flags in mine:
+        side, flags = DIR[d & 3], flags & 1   # der Rest: Abstand zur Mitte (patches/doorShuffle.py)
+        room = next((r for r in set(pos.values()) | {r for r, _ in slots} if r & 0xFF == room_lo and (r, side) in slots), None)
+        dst_room = pos.get(target)
+        if room is None or dst_room is None:
+            continue
+        src = [s for s in slots[(room, side)] if lo <= _center(data, s) < hi or lo <= s[4][0] * 16 + 8 < hi]
+        dst = [s for s in slots.get((dst_room, OPP[side]), []) if coord in (_center(data, s), _center(data, s, True), _center(data, s, exact=False))]   # exact=False: ältere ROMs
+        if src and dst:
+            pairs[tuple(sorted((src[0][0], dst[0][0])))] = flags
+    conns = []
+    extra = set(getattr(data, "EXTRA_EXITS", ()))
+    for (a, b), flags in sorted(pairs.items()):
+        if a in extra or b in extra:
+            conns.append((a, b, "loop") if a in extra else (b, a, "loop"))
+            continue
+        t = L._plain_types(lay, [(a, b)])[0]
+        ka, kb = lay.slot(a)[1][3], lay.slot(b)[1][3]
+        if ka in L.CONVERTIBLE and kb in L.CONVERTIBLE:
+            t = (a, b, _rom_type(rom, lay, a, b, flags))
+            if t[2] == "oneway":
+                # Einbahn wird als (unterer Raum oben, oberer Raum unten) gespeichert
+                if lay.slot(a)[1][2] == "U":
+                    t = (b, a, "oneway")
+        conns.append(t)
+    lay.connections = conns
+    return lay
 
 
 def _edge(side, off):

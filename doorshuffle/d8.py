@@ -6,7 +6,6 @@ MAX_KEY_DOORS = 3   # 238/239, 23B/23C, 24A/24B
 PEG_STATES = True   # Schalterblöcke in 237, Kristallschalter in 252
 ALL_CONNECTED = True
 REPAIR = True
-RESERVED = {}
 UNITS = {
     "231": dict(pos=(4, 0), cells={(0, 0): 0x231},
         slots=[("231.U", (0, 0), "U", "opening", [6], "a1")],
@@ -240,7 +239,6 @@ WIDTHS = {'235.U1': 1, '235.U2': 1, '239.R1': 1, '23A.U': 1, '23A.L1': 1, '23C.O
 WATER_SLOTS = []
 SPAN_EXTEND = {'237.U1': 5}   # Ausgang: Erkennungsbereich bis vor diese Spalte/Reihe
 ARRIVAL_SHIFT = {'23D.L1': -8, '23C.R1': -8}   # Ankunftsstelle in Pixeln verschieben
-LAVA_EDGES = [('23A', 'U', 4), ('23A', 'U', 8), ('23A', 'R', 6), ('23B', 'L', 6), ('23B', 'R', 6), ('23C', 'L', 6), ('241', 'O', 4), ('241', 'O', 8), ('241', 'U', 8), ('247', 'O', 8), ('247', 'R', 1), ('247', 'R', 2), ('248', 'L', 1), ('248', 'L', 2), ('24F', 'U', 1), ('24F', 'R', 5), ('250', 'L', 5), ('256', 'R', 1), ('257', 'O', 1), ('257', 'L', 1)]   # (Raum, Seite, Position) Lava an der Raumgrenze
 SWITCHES = [("252", "a1")]   # Kristallschalter (Raum, Bereich)
 # Treppen (Seitenansicht-Gänge) und der Weg draußen über Tal Tal; Bedingungen wie im Original
 FIXED_LINKS = [

@@ -32,7 +32,7 @@ MainJumpTable:
         dw   DoorShuffleTransition                ; 19
         dw   DoorShuffleKeyDoor                   ; 1A
         dw   DoorShuffleBombWall                  ; 1B
-        dw   DoorShuffleStartTransition           ; 1C
+        dw   DungeonChecksUnused                  ; 1C (frei)
         dw   DungeonChecksRender                  ; 1D
         dw   DungeonChecksSlideIn                 ; 1E
         dw   DungeonChecksUnused                  ; 1F

@@ -7,7 +7,6 @@ KEYS = 3
 FIXED_LOCKS = 0
 MAX_KEY_DOORS = 3   # 305 links, 309 oben, 310 oben
 ALL_CONNECTED = True
-RESERVED = {}
 UNITS = {
     "302": dict(pos=(5, 3), cells={(0, 0): 0x302},
         slots=[("302.R", (0, 0), "R", "door", [3], "a2")],

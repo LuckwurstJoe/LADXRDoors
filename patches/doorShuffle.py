@@ -414,8 +414,6 @@ def apply(rom, layouts):
     # Sonderregel des Originals für D6 abschalten (02:7A47): Wer dort nach oben von Rasterfeld $1D aus geht, landet auf $2D statt $15.
     # Mit gemischten Türen traf das jeden Ausgang nach oben, dessen Ziel auf $15 liegt (falscher Raum, Ankunft in der Wand).
     rom.patch(0x02, 0x3A5E, "FE1D20053E35", "FE1D18053E35")
-    # Beginn eines Raumwechsels: Wechsel in einen anderen Dungeon per Warp (Flag Bit 1), sonst normal scrollen
-    rom.patch(0x02, 0x2DE8, ASM("ld a, $01\nld [$C124], a"), ASM("ld a, $1C\nrst 8"), fill_nop=True)
     # Kacheln laden: nach einem Raum mit Schalterblöcken den Raum-Kachelsatz neu laden (bank3e.asm/dungeongfx.asm)
     rom.patch(0x02, 0x3B41, "FAFAD6FE0220043E02E0BB", ASM("ld a, $23\nrst 8"), fill_nop=True)
     # Schlüsseltür geöffnet: Nachbarraum für das "Tür offen"-Bit

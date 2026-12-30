@@ -178,9 +178,6 @@ class SidescrollPlan:
             return list(self.pairs)
         return [(d, (slot, "L"), (slot, "R"), sec) for d in sorted(self.placement) for slot, sec in self.placement[d]]
 
-    def moved(self):
-        return [(slot, sec) for d in sorted(self.placement) for slot, sec in self.placement[d] if slot is not sec]
-
     def sources(self):
         """Dungeon -> Daten (Kopie mit neuen festen Verbindungen; unveränderte Dungeons: das Modul selbst)"""
         out = dict(MODULES)

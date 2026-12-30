@@ -8,7 +8,6 @@ MAX_KEY_DOORS = 1
 PEG_STATES = True
 ALL_CONNECTED = True
 REPAIR = True
-RESERVED = {}
 UNITS = {
     "201": dict(pos=(0, 4), cells={(0, 0): 0x201},
         slots=[("201.U1", (0, 0), "U", "opening", [1], "e1"), ("201.U2", (0, 0), "U", "opening", [3], "e2"), ("201.R1", (0, 0), "R", "opening", [1], "e3"), ("201.R2", (0, 0), "R", "opening", [3], "e4")],

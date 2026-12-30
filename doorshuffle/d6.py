@@ -8,7 +8,6 @@ PEG_STATES = True   # Schalterblöcke mit Stellung (0/1), siehe doorshuffle/layo
 ALL_CONNECTED = True
 REPAIR = True      # viele Einbahn-Wege: Layout nach dem Verbinden durch Tauschen reparieren
 EXTRA_EXITS = ["1BD.O"]   # oben: im Original Schleife nach 1CC; hier Einbahn zu einem zufälligen Ausgang
-RESERVED = {}
 UNITS = {
     "1B0": dict(pos=(0, 1), cells={(0, 0): 0x1B0},
         slots=[("1B0.U", (0, 0), "U", "shutter", [3], "tuer")],

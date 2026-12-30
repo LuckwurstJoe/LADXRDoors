@@ -13,8 +13,7 @@
 ;   +6 Mitte des Zieleingangs: neue Koordinate für Link im Zielraum (Y bzw. X)
 ;   +7 Flags: Bit 0 = Schloss (Schlüsseltür/Bombenwand) an diesem Ausgang
 ;             Bit 2-7 (ohne Bit 1) = Nummer der Umrechnung (doorarrival.asm), 0 = immer genau in die Mitte
-;             Bit 1 = Wechsel in einen anderen Dungeon (Warp statt Scrollen). Dann gilt:
-;             +5 = Zielraum (hMapRoom), Bit 4-7 der Flags = Ziel-MapId (0-15)
+;             Bit 1 = frei (immer 0)
 
 ; Sucht einen Eintrag. Eingabe: c = Richtung, b = Links Koordinate,
 ;   oder b = $FF: nur Einträge mit Schloss-Flag, b = $FE: erster Eintrag dieser Richtung.
@@ -204,73 +203,6 @@ DoorShuffleKeyDoor:
 DoorShuffleBombWall:
         ld   a, c
         jr   DoorShuffleAdjacent
-
-
-; Beginn eines Raumwechsels (rst 8, Index $1C), ersetzt in Bank 2 ($6DE8) "ld a, $01 / ld [wRoomTransitionState], a".
-; Normalerweise wird wRoomTransitionState = 1 gesetzt (Scrollen). Führt der Ausgang laut Tabelle in einen
-; anderen Dungeon (Flag Bit 1), wird stattdessen ein Warp mit Abblenden ausgelöst.
-DoorShuffleStartTransition:
-        ld   a, [$DBA5]      ; wIsIndoor
-        and  a
-        jr   z, .scroll
-        ld   a, [$C125]      ; wRoomTransitionDirection
-        ld   c, a
-        cp   $02
-        jr   nc, .vertical
-        ldh  a, [$FF99]      ; hLinkPositionY
-        jr   .haveCoord
-.vertical:
-        ldh  a, [$FF98]      ; hLinkPositionX
-.haveCoord:
-        ld   b, a
-        call DoorShuffleFind
-        jr   nc, .scroll
-        ; hl zeigt auf +5 (Zielraum); Flags an +7
-        push hl
-        inc  hl
-        inc  hl
-        call DoorShuffleRead
-        pop  hl
-        bit  1, a
-        jr   z, .scroll
-        swap a
-        and  $0F
-        ld   [$D402], a      ; wWarp0Map
-        ld   a, $01
-        ld   [$D401], a      ; wWarp0MapCategory = Innenraum
-        call DoorShuffleRead
-        ld   [$D403], a      ; wWarp0Room
-        inc  hl
-        call DoorShuffleRead ; neue Koordinate (Y bei rechts/links, X bei hoch/runter)
-        ld   b, a
-        ; Ankunft an der gegenüberliegenden Seite des Zielraums ($D404 = X, $D405 = Y)
-        ld   hl, $D404
-        ld   a, c
-        cp   $02
-        jr   nc, .upDown
-        and  a
-        ld   a, $10          ; nach rechts gegangen: Ankunft links
-        jr   z, .storeX
-        ld   a, $90          ; nach links gegangen: Ankunft rechts
-.storeX:
-        ldi  [hl], a
-        ld   [hl], b
-        jr   .warp
-.upDown:
-        ld   [hl], b
-        inc  hl
-        ld   [hl], $78       ; nach oben gegangen: Ankunft unten
-        jr   z, .warp
-        ld   [hl], $20       ; nach unten gegangen: Ankunft oben
-.warp:
-        xor  a
-        ld   [$C124], a      ; wRoomTransitionState: kein Scrollen
-        call $0C83           ; ApplyMapFadeOutTransition
-        ret
-.scroll:
-        ld   a, $01
-        ld   [$C124], a      ; wRoomTransitionState = ROOM_TRANSITION_LOAD_ROOM
-        ret
 
 
 ; Adresse der Übergangstabelle in Bank $37

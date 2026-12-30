@@ -10,7 +10,6 @@ ALL_CONNECTED = True   # jeder Ausgang wird verbunden, keine Mauern (oben/unten 
 PEG_STATES = True   # Schalterblöcke mit Stellung (0 = Grundstellung, 1 = umgeschaltet), siehe doorshuffle/layout.py
 
 # Seitenansicht-Räume bleiben, wo sie sind (werden nur über Treppen erreicht)
-RESERVED = {}
 
 UNITS = {
     "120": dict(pos=(1, 1), cells={(0, 0): 0x120},

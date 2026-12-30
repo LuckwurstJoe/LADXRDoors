@@ -4,7 +4,6 @@ DUNGEON = 2
 KEYS = 9            # ein Schlüssel mehr als Schlösser
 FIXED_LOCKS = 4     # Schlüsselblöcke 145, 146, 149, 14A
 MAX_KEY_DOORS = 4   # wie im Original
-RESERVED = {}
 MOVE_ENTITIES = {0x14E: [((1, 3), (7, 6))]}   # Gegner verschieben: Raum -> [(alt, neu)]
 ALL_CONNECTED = True   # jeder Ausgang wird verbunden, keine Mauern (oben/unten und links/rechts gehen genau auf)
 PEG_STATES = True   # Schalterblöcke in 14C und 150 (Schalter in 154), Stellung 0 = Grundstellung, siehe doorshuffle/layout.py

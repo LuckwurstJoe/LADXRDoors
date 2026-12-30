@@ -5,7 +5,6 @@ KEYS = 3
 FIXED_LOCKS = 2     # Schlüsselblöcke 18C, 194
 MAX_KEY_DOORS = 1   # 19D/19F
 ALL_CONNECTED = True
-RESERVED = {}
 UNITS = {
     "180": dict(pos=(1, 0), cells={(0, 0): 0x180},
         slots=[("180.R", (0, 0), "R", "shutter", [3], "r")],

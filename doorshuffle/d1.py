@@ -13,8 +13,6 @@ FIXED_LOCKS = 1     # Schlüsselblock in der großen Halle
 MAX_KEY_DOORS = KEYS - FIXED_LOCKS
 ALL_CONNECTED = True   # jeder Ausgang wird verbunden, keine Mauern (oben/unten und links/rechts gehen genau auf)
 
-# Zellen, die nicht belegt werden dürfen (Seitenansicht-Räume 118-11B)
-RESERVED = {(5, 0): 0x118, (6, 0): 0x119, (5, 1): 0x11A, (6, 1): 0x11B}
 
 UNITS = {
     "eingang": dict(fixed=(3, 7), pos=(3, 7), cells={(0, 0): 0x117},

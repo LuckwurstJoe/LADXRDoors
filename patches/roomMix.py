@@ -147,6 +147,17 @@ def _patch_checks(rom, moves):
 
     _patch_miniboss_defeated(rom, id_room, id_map)
 
+    # Kristalle mit den Stiefeln zerbrechen (02:733B): Auch hier gilt Karte 0 als Oberwelt, in D1 blieben sie stehen (D3 14F und 15C,
+    # D5 190). Stattdessen wIsIndoor fragen; der Platz dafür kommt vom kürzeren letzten Sprung.
+    rom.patch(0x02, 0x333B,
+              "F0F7A7F0AF286BFE882809FE4E2805FE4FC2AD73",
+              "FAA5DB"     # ld   a, [wIsIndoor]
+              "A7"         # and  a
+              "F0AF"       # ldh  a, [hObjectUnderEntity]
+              "286A"       # jr   z, $73AD
+              "FE882808"   # cp   $88 / jr z, $734F
+              "FE4E2804"   # cp   $4E / jr z, $734F
+              "FE4F205E")  # cp   $4F / jr nz, $73AD
     # Tauchen (02:5024): Das Spiel behandelt Karte 0 wie die Oberwelt, in D1 ginge das Abtauchen in D5 18D dann nicht.
     # Stattdessen fragen, ob Link drinnen ist, und für die Höhle mit dem versunkenen Herzteil die Heimat-Karte nehmen.
     rom.patch(0x02, 0x1024,

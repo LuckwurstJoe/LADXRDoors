@@ -4,7 +4,6 @@ DUNGEON = 3
 KEYS = 5
 FIXED_LOCKS = 2     # Schlüsselblöcke 16A, 16E
 MAX_KEY_DOORS = 3   # 169/164, 178/179, 179/175
-RESERVED = {}
 EXTRA_BLOCKS = {0x16E: [(9, 7)], 0x16F: [(0, 7)], 0x173: [(9, 0)], 0x174: [(0, 0)]}   # zusätzliche Blöcke (Kachel 0xC0)
 UNITS = {
     "160": dict(pos=(3, 1), cells={(0, 0): 0x160},

@@ -148,6 +148,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     if settings.evilshop != '':
         patches.evilshop.addEvilShop(rom)
     patches.rooster.patchRooster(rom)
+    if not str(logic.world_setup.goal).startswith("bingo"):  # Ein Bingo-Feld verlangt, Marin auf der Brücke zu retten
+        patches.rooster.removeMarinFromBridge(rom)
     patches.trendy.fixTrendy(rom)
     patches.droppedKey.fixDroppedKey(rom)
     patches.madBatter.upgradeMadBatter(rom)

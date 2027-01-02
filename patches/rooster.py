@@ -45,3 +45,9 @@ def patchRooster(rom):
 
     # Spawn marin at taltal even with rooster
     rom.patch(0x18, 0x1EE3, ASM("jp nz, ClearEntityStatus_18"), "", fill_nop=True)
+
+
+def removeMarinFromBridge(rom):
+    # Marin erscheint nach dem D7-Instrument nicht mehr auf der Brücke vor D8 (Raum 0x008): Die Prüfung auf das
+    # Instrument wird zum bedingungslosen Entfernen der Figur (18_marin_at_tal_tal_heights.asm).
+    rom.patch(0x18, 0x1EDC, ASM("jp z, ClearEntityStatus_18"), ASM("jp ClearEntityStatus_18"))

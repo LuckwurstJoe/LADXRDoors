@@ -24,6 +24,18 @@ Two more options work with all modes. *Sidescrollers* swaps the 2D sections belo
 
 With *Decoupled*, going back through a door usually leads to a different room than the one you came from. Key doors, bombable walls, one-way doors and the Nightmare Key door stay connected both ways, and stairs are not affected. In the tracker, every connection then only counts in the direction of its arrow. It shows the ways out of the current room, and all ways in and out of a room when you point at it.
 
+### Overworld shuffle
+
+With *Overworld shuffle*, the screen edges of the overworld lead to other screens. There are two kinds:
+
+**Wild:** every exit leads to a random screen. Right edges always lead to left edges and bottom to top, land to land and water to water, and the way back leads to where you came from. All shuffled parts of the overworld stay connected, and every layout is checked with the item logic.
+
+**Grid:** the screens are arranged anew on a 16x16 map, so going right, right and down leads to the same screen as down, right and right. If an exit has no counterpart on the next screen, it is closed and Link bumps against it. The same goes for the border of the map. The map in the game shows the new arrangement. About 5 of 100 exits are closed, and every screen can be reached. Rolling a seed takes longer, usually 5 to 20 seconds more.
+
+Some places stay in one piece, only the ways in and out of them are shuffled: Kanalet Castle with its walls and moat, the signpost maze, the pothole maze near Richard's Villa and the roof of Turtle Rock. With Grid, the raft ride with the river and the raft shop, and the waterfall above Angler's Tunnel do so as well. The raft ride, the sea around the island and jumps down a ledge at the edge of the screen stay as they are. With Grid, jumps down a ledge at the bottom edge are closed. Screen edges that only the flying rooster could reach are closed.
+
+The logic knows every screen by itself: bushes, rocks, water, pits, enemies and statues in the way. One pit in a row needs the feather, two or three need feather and boots. With hard, glitched and hell logic, the tricks are only expected inside caves and dungeons. It does not work together with door shuffle yet.
+
 ### What the door shuffle takes care of
 
 * **Solvable seeds.** Every layout is checked with the item logic before it is used. This includes keys, one-way passages, drops, switch states, miniboss portals and dungeon-specific puzzles such as the D7 pillars and ball.
@@ -35,13 +47,15 @@ With *Decoupled*, going back through a door usually leads to a different room th
 
 ### Not compatible with door shuffle
 
-These overworld options are not available together with door shuffle and are hidden in the web UI: *No dungeons*, *Dungeon chain*, *Random overworld* and *ALttP overworld*.
+These overworld options are not available together with door shuffle and are hidden in the web UI: *Dungeon chain*, *Random overworld* and *ALttP overworld*. *No dungeons* turns door shuffle off, but it works together with overworld shuffle.
 
 ## Door tracker
 
 The branch comes with a door tracker that runs in the browser. It shows the rooms of every dungeon with their numbered exits, and lets you note which exit leads where while you play.
 
 In the web UI the tracker is available at `/tracker/`.
+
+The shuffled overworld has its own page, *Overworld* in the top left corner of the tracker (`/tracker/overworld.html`). Choose *Wild* or *Grid* at the top left to match your seed. It draws a new map from the connections you find, can switch to the original map, and searches the way to a screen, a place or a check with the items you have. Click an exit and then the exit where you came out, or let the autotracker fill it in through Magpie. It needs no ROM and shows nothing you have not found yourself.
 
 If you play Basic with *Sidescrollers*, *Dropdowns* or *Decoupled*, set them in the tracker's menu (⋯) as well. With Grouped and Full they are read from the ROM.
 

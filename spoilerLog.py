@@ -51,14 +51,23 @@ class SpoilerLog:
         world_setup = worldSetup.WorldSetup()
         world_setup.loadFromRom(rom)
         # Door Shuffle: Verbindungen vom Randomizer übernehmen, sonst aus der Übergangstabelle der ROM lesen
+        import patches.overworldShuffle
+        world_setup.overworld_layout = patches.overworldShuffle.read_layout(rom)
         import doorshuffle.spoiler
-        if not door_layouts:
+        # Nur die fertige ROM vorhanden (--test, --dump) und Räume verschoben: Die Anordnung ist nicht lesbar,
+        # eine Prüfung würde fälschlich "Logic failure" melden. Begründung bei doorshuffle.spoiler.rooms_moved()
+        self.notChecked = None
+        if not door_layouts and world_setup.overworld_layout is None and doorshuffle.spoiler.rooms_moved(rom):
+            self.notChecked = "Door Shuffle Full/Grouped moves the dungeon rooms, and their layout cannot be read back from a finished ROM."
+        if not door_layouts and world_setup.overworld_layout is None:   # beide Tabellen liegen am selben Platz
             try:
                 door_layouts = doorshuffle.spoiler.read_from_rom(rom)
             except Exception:
                 door_layouts = {}
         world_setup.door_layouts = door_layouts or {}
         self.door_layouts = world_setup.door_layouts
+
+        self.overworld_layout = world_setup.overworld_layout
 
         self.logic = logic.main.Logic(self.settings, world_setup=world_setup)
         # Door Shuffle "Full": Gebiet der Checks nach dem Dungeon, in dem der Raum jetzt liegt (wie bei den Hinweisen)
@@ -145,7 +154,9 @@ class SpoilerLog:
                     {entrance: target for entrance, target in world.world_setup.entrance_mapping.items() if f"{entrance}:inside" != target and entrance != f"{target}:inside"} for world in self.logic.worlds
                 ],
             "doors": {str(nr): doorshuffle.spoiler.as_json(lay) for nr, lay in sorted(self.door_layouts.items())},
-            "seed": self.seed
+            "overworld": self.overworld_layout.describe() if self.overworld_layout is not None else [],
+            "seed": self.seed,
+            **({"notChecked": self.notChecked} if self.notChecked else {})
         }, indent="  ")
 
         if zipFile:
@@ -163,11 +174,18 @@ class SpoilerLog:
                 for entrance, target in sorted(self.logic.world_setup.entrance_mapping.items()):
                     if f"{entrance}:inside" != target and entrance != f"{target}:inside":
                         lines.append("Entrance: %s -> %s" % (entrance, target))
+            if self.overworld_layout is not None:
+                lines += self.overworld_layout.describe()
             for nr, lay in sorted(self.door_layouts.items()):
                 lines += doorshuffle.spoiler.describe(nr, lay)
             lines += [str(x) for x in sorted(self.accessibleItems, key=lambda x: (x.sphere if x.sphere is not None else sys.maxsize, x.area, x.locationName))]
 
-        if self.inaccessibleItems:
+        if self.notChecked:
+            lines.append("Not checked: " + self.notChecked)
+            lines.append("This is not a logic failure. The seed was checked with its real layout when it was generated.")
+            if not self.testOnly:
+                lines.append("The dungeon items and spheres listed above are not reliable.")
+        elif self.inaccessibleItems:
             lines.append("Logic failure! Cannot access all locations.")
             lines.append("Failed to find:")
             lines += [str(x) for x in sorted(self.inaccessibleItems, key=lambda x: (x.sphere if x.sphere is not None else sys.maxsize, x.area, x.locationName))]

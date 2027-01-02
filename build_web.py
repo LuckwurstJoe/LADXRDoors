@@ -36,7 +36,7 @@ def _filter(info):
 
 
 # Optionen, die mit Door Shuffle nicht gehen: nur im Webpaket ausblenden (www/js/options.js bleibt unverändert)
-REMOVE_OPTION_VALUES = {"overworld": {"nodungeons", "dungeonchain", "random", "alttp"}}
+REMOVE_OPTION_VALUES = {"overworld": {"dungeonchain", "random", "alttp"}}
 REMOVE_SETTINGS = {"dungeonchainlength"}
 
 

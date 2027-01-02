@@ -405,6 +405,32 @@ var options =
   ]
  },
  {
+  "key": "overworldshuffle",
+  "category": "Entrances",
+  "short_key": "~",
+  "label": "Overworld shuffle",
+  "description": "Experimental: the screen edges of the overworld lead to other screens. The way back leads to where you came from.\n[Wild] Every exit leads to a random screen.\n[Grid] The screens are arranged anew on a 16x16 map, so right is still right. Exits without a counterpart on the next screen are closed, and so is the border of the map. Takes longer to generate.\nKanalet Castle, the signpost maze, the pothole maze and the raft ride stay in one piece. Does not work together with door shuffle yet.\nWith hard, glitched and hell logic, the tricks are only expected inside caves and dungeons, not on the overworld.",
+  "aesthetic": false,
+  "default": "none",
+  "options": [
+   {
+    "key": "none",
+    "short": "",
+    "label": "None"
+   },
+   {
+    "key": "wild",
+    "short": "1",
+    "label": "Wild"
+   },
+   {
+    "key": "grid",
+    "short": "2",
+    "label": "Grid"
+   }
+  ]
+ },
+ {
   "key": "doorshuffle",
   "category": "Doors",
   "short_key": "J",
@@ -986,6 +1012,11 @@ var options =
     "key": "dungeondive",
     "short": "D",
     "label": "Dungeon dive"
+   },
+   {
+    "key": "nodungeons",
+    "short": "N",
+    "label": "No dungeons"
    }
   ]
  },

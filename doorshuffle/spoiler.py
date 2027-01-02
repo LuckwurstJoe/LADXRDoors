@@ -86,12 +86,23 @@ def _center(data, s, typ_bomb=False, exact=True):
     return max(0x18, min(0x78, c)) if s[2] in "LR" else max(0x10, min(0x90, c))
 
 
+def rooms_moved(rom):
+    """True bei "Full" und "Grouped": Die Räume liegen dann auf anderen Plätzen als im Original.
+
+    Aus so einer ROM lässt sich die Anordnung nicht zurücklesen: read_from_rom() ordnet die Einträge der
+    Übergangstabelle über die originalen Raumnummern zu, und die stimmen hier nicht mehr. Ohne Anordnung
+    rechnet die Logik mit den originalen Dungeons und liest Items aus falschen Räumen. Das Ergebnis wäre
+    "Logic failure", obwohl der Seed lösbar ist. Deshalb meldet spoilerLog.py "Not checked".
+    Beim Erzeugen gilt das nicht: Da gibt der Randomizer die echte Anordnung direkt weiter."""
+    return rom.banks[0x00][0x00E0:0x00E2] == b"\x3E\x3C"   # Code aus romTables.py, den nur verschobene Räume brauchen
+
+
 def read_from_rom(rom):
     """Liest die Verbindungen aller Door-Shuffle-Dungeons aus der Übergangstabelle einer fertigen ROM.
     Gibt {Dungeon-Nummer: DoorLayout} zurück (leer, wenn die ROM keinen Door Shuffle hat)."""
     bank = rom.banks[TABLE_BANK]
-    if rom.banks[0x00][0x00E0:0x00E2] == b"\x3E\x3C":
-        return {}   # "Full": Räume liegen auf anderen Plätzen, Zurücklesen gibt es dafür nicht
+    if rooms_moved(rom):
+        return {}   # "Full" und "Grouped": kein Zurücklesen möglich, siehe rooms_moved()
     entries = []
     i = TABLE_START
     while i + 8 <= len(bank) and bank[i] != 0x80 and any(bank[i:i + 8]):

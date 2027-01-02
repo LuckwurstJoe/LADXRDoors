@@ -36,6 +36,9 @@ class Logic:
             world = overworld.DungeonChain(configuration_options, r)
         elif configuration_options.overworld == "alttp":
             world = overworld.ALttP(configuration_options, world_setup, r)
+        elif getattr(world_setup, "overworld_layout", None) is not None:
+            import overworldshuffle.logic
+            world = overworldshuffle.logic.WildWorld(configuration_options, world_setup, r)
         else:
             world = overworld.World(configuration_options, world_setup, r)
 

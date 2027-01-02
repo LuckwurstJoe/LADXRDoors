@@ -42,6 +42,7 @@ import patches.dungeonChecks
 import patches.statusBar
 import patches.dungeonGfx
 import patches.doorShuffle
+import patches.overworldShuffle
 import patches.roomMix
 import patches.goldenLeaf
 import patches.songs
@@ -140,6 +141,9 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
         for nr, lay in sorted(logic.world_setup.door_layouts.items()):
             print(f"Door shuffle D{nr}:")
             print(lay.text())
+    if logic.world_setup.overworld_layout is not None:
+        patches.overworldShuffle.apply(rom, logic.world_setup.overworld_layout)
+        patches.overworld.patchOverworldTilesets(rom)   # Kachelsatz je Raum statt je 2x2 Räume
     if not settings.rooster:
         patches.maptweaks.tweakMap(rom)
         patches.maptweaks.tweakBirdKeyRoom(rom)
@@ -206,7 +210,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.aesthetics.reduceMessageLengths(rom, rnd)
     hints.addHints(rom, rnd, logic.iteminfo_list)
     patches.aesthetics.allowColorDungeonSpritesEverywhere(rom)
-    if settings.overworld == "alttp" or settings.overworld == "random":
+    if settings.overworld == "alttp" or settings.overworld == "random" or logic.world_setup.overworld_layout is not None:
         # Only apply this to ALTTP/random right now, as it might cause issues otherwise.
         patches.aesthetics.allowOverworldBackgroundTileTransitions(rom)
     if settings.music == 'random':
@@ -335,6 +339,8 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
     patches.core.warpHome(rom, settings.overworld == "dungeonchain" or settings.entranceshuffle in ("chaos", "insane", "madness"))  # Needs to be done after setting the start location.
     if settings.warps != 'vanilla' and settings.overworld in ('normal', 'nodungeons'):   # andere Oberwelten haben die Teleporter nicht
         patches.warps.addWarpImprovements(rom, settings.warps == 'improvedadditional')   # nach warpHome (Bank 1 ab $7E7B)
+    if logic.world_setup.overworld_layout is not None and logic.world_setup.overworld_layout.grid:
+        patches.overworldShuffle.apply_map(rom, logic.world_setup.overworld_layout)
     patches.titleScreen.setRomInfo(rom, binascii.hexlify(seed).decode("ascii").upper(), settings)
     patches.endscreen.updateEndScreen(rom)
     patches.aesthetics.updateSpriteData(rom)

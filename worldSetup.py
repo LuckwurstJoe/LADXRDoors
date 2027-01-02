@@ -49,6 +49,7 @@ class WorldSetup:
         self.dungeon_chain = None
         self.door_layouts = {}  # Door shuffle: Dungeon-Nummer -> DoorLayout
         self.sidescroll = None  # Sidescroller Shuffle: doorshuffle.sidescroll.SidescrollPlan
+        self.overworld_layout = None  # Overworld Shuffle: overworldshuffle.OverworldLayout
         self.inside_to_outside = True
         self.keep_two_way = True
         self.one_on_one = True
@@ -271,6 +272,7 @@ class WorldSetup:
         if settings.overworld == "dungeonchain":
             self._buildDungeonChain(settings, rnd)
 
+
         self.multichest = rnd.choices(MULTI_CHEST_OPTIONS, MULTI_CHEST_WEIGHTS)[0]
 
         if settings.doorshuffle != "none":
@@ -318,6 +320,10 @@ class WorldSetup:
         self.keep_two_way = settings.entranceshuffle not in {"chaos", "insane", "madness"}
         self.one_on_one = settings.entranceshuffle not in {"madness"}
         self.pickEntrances(settings, rnd)
+
+        if settings.overworldshuffle != "none":   # zuletzt: die Prüfung braucht auch die gemischten Eingänge
+            import overworldshuffle
+            self.overworld_layout = overworldshuffle.generate_solvable(rnd, settings, self)
 
     def _buildDungeonChain(self, settings, rnd):
         chainlength = int(settings.dungeonchainlength)

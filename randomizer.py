@@ -15,6 +15,7 @@ import spoilerLog
 import itempool
 import mapgen
 from plan import Plan
+import overworldshuffle
 import worldSetup
 from settings import Settings
 from utils import Error
@@ -40,7 +41,10 @@ class Randomizer:
 
         for n in range(1000):  # Try the world setup in case entrance randomization generates unsolvable logic
             world_setup = worldSetup.WorldSetup()
-            world_setup.randomize(settings, self.rnd)
+            try:
+                world_setup.randomize(settings, self.rnd)
+            except overworldshuffle.LayoutError:   # z.B. passen die gemischten Eingänge nicht: alles neu
+                continue
             if settings.overworld == "random":
                 world_setup.map = mapgen.generate(args.input_filename, 8, 8)
                 if world_setup.map is None:
@@ -52,7 +56,7 @@ class Randomizer:
 
         # Geht die Item-Verteilung nicht auf, bei Door Shuffle nur die Items neu verteilen: Das Layout ist der teure Teil.
         # Erst nach FILL_ATTEMPTS Versuchen eine neue Welt (main.py). Ohne Door Shuffle wie im Original: ein Versuch.
-        attempts = FILL_ATTEMPTS if world_setup.door_layouts else 1
+        attempts = FILL_ATTEMPTS if world_setup.door_layouts or world_setup.overworld_layout is not None else 1
         for attempt in range(1, attempts + 1):
             try:
                 self.__placeItems(args, settings)

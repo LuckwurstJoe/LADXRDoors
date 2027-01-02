@@ -41,6 +41,9 @@ MainJumpTable:
         dw   DropdownFall                         ; 22
         dw   DungeonSwitchBlockTiles              ; 23
         dw   FlyingTileHole                       ; 24
+        dw   OverworldShuffleTransition           ; 25
+        dw   OverworldShuffleSealed               ; 26
+        dw   OverworldGridLookup                  ; 27
 
 StartGameMarinMessage:
         ; Injection to reset our frame counter
@@ -174,4 +177,5 @@ WriteToVRAM:
 #INCLUDE "doorshuffle.asm"
 #INCLUDE "dropdown.asm"
 #INCLUDE "dungeonchecks.asm"
-#INCLUDE "dungeongfx.asm"
+#INCLUDE "dungeongfx.asm"
+#INCLUDE "overworldshuffle.asm"

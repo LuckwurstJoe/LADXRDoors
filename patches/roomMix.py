@@ -135,6 +135,8 @@ def _patch_checks(rom, moves):
                                        (MAP_CHECKS, 0xF7, id_map, False), (MAP_CHECKS_OPTIONAL, 0xF7, id_map, True)):
         for bank_nr, addr in checks:
             bank = rom.banks[bank_nr]
+            if (bank_nr, addr) == (0x02, 0x2DCC) and bank[addr:addr + 3] == b"\xCD\xE0\x7C":
+                addr = bank.index(b"\xF0\xF6\xFE\xE8", 0x3CE0, 0x3D00)   # Overworld Shuffle hat die Abfrage hierher verlegt
             if bank[addr:addr + 2] == bytes([0xF0, old]):
                 bank[addr + 1] = new
             else:

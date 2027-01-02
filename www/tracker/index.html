@@ -1694,8 +1694,8 @@ function setMixRooms(m,holes,ss,night,inst,h,dec){
 }
 function romHoles(b,m){if(b[0x2*0x4000+0x1136]===0xFA)return false;
   for(let i=0x37*0x4000+0x3C00;b[i]!==0x80&&i<0x38*0x4000;i+=6){const sl=(b[i]===0xFF?0x300:b[i]>=6?0x200:0x100)+b[i+1];if((m[sl]??sl)!==0x21A)return true;}return false;}
-function owRom(b){const o=0x2*0x4000+0x3A84;return b[o]===0x3E&&b[o+1]===0x25&&b[o+2]===0xCF;}   // Overworld Shuffle: Bank $37 ist dann die Oberwelt-Tabelle
-function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a);if(owRom(b)){if(confirm(tr("romOw")))location.href="overworld.html#"+(b[0x37*0x4000+0x3E00]===1?"grid":"wild");return;}const m=readMixRooms(b);if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2),readHosts(b),romDec(b));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
+function owRom(b){const o=0x2*0x4000+0x3A84;return b[o]===0x3E&&b[o+1]===0x25&&b[o+2]===0xCF;}   // Overworld Shuffle: Die Tabelle liegt in Bank $37, zusammen mit Door Shuffle in Bank $40 (ROM mit 2 MB)
+function loadRomFile(f){f.arrayBuffer().then(a=>{const b=new Uint8Array(a),both=b.length>0x100000,m=readMixRooms(b);if(owRom(b)&&!m){if(confirm(tr("romOw")))location.href="overworld.html#"+(b[(both?0x40:0x37)*0x4000+0x3E00]===1?"grid":"wild");return;}if(m)setMixRooms(m,romHoles(b,m),["mixed","vanilla","dungeon","mixed","none"][b[0x37*0x4000+0x3FFF]],!!(b[0x37*0x4000+0x3FFE]&1),!!(b[0x37*0x4000+0x3FFE]&2),readHosts(b),romDec(b));   // Nur die gewählten Stufen (02:5136 umgelenkt = Löcher gemischt; $37:7FFF = Sidescrollers; $37:7FFE = Nightmare-Türen, Instrumente-Räume), nie die Ziele
   else alert(tr("romNoMix"));}).catch(()=>alert(tr("importFail")));}
 // Wege im Raum, die man schon gegangen ist: zählen für die Wegsuche ohne Bedingung (gespeichert im Tracker-Stand)
 function learnWalk(uid,a,b){const k=uid+"|"+a+">"+b;S.walked=S.walked||{};if(S.walked[k])return;S.walked[k]=1;save();lastRouteKey=null;atLog(tr("logWalked",a,b));}

@@ -4,11 +4,21 @@ from overworldshuffle.data import CONNECTIONS, OPEN, SEALED
 from overworldshuffle.grid import together, usable
 
 TABLE_BANK = 0x37
-TABLE_START = 0x2000   # $6000, derselbe Platz wie beim Door Shuffle (beides zusammen geht noch nicht)
+TABLE_BANK_DOORS = 0x40   # zusammen mit Door Shuffle: Der braucht Bank $37 selbst, dafür wird die ROM auf 2 MB vergrößert (rom.expand)
+TABLE_START = 0x2000   # $6000
 TABLE_SIZE = 0x1C00
 GRID_ROOMS = 0x3C00    # $7C00: Feld der Karte -> Raum, $7D00: Raum -> Feld, $7E00: 1 = Grid
 DIRECTION = {"R": 0, "L": 1, "O": 2, "U": 3}
 OPPOSITE = {"R": "L", "U": "O"}
+
+
+def table_bank(world_setup):
+    return TABLE_BANK_DOORS if world_setup.overworld_layout is not None and world_setup.door_layouts else TABLE_BANK
+
+
+def is_expanded(rom):
+    """Fertige ROM mit Door Shuffle und Overworld Shuffle zusammen"""
+    return len(rom.banks) > TABLE_BANK_DOORS
 
 
 def build_table(layout):
@@ -61,7 +71,9 @@ def build_table(layout):
     return table
 
 
-def apply(rom, layout):
+def apply(rom, layout, bank_nr=TABLE_BANK):
+    if bank_nr == TABLE_BANK_DOORS:
+        rom.expand()
     pointers = bytearray(0x200)
     data = bytearray()
     for room, entries in sorted(build_table(layout).items()):
@@ -74,10 +86,10 @@ def apply(rom, layout):
             else:
                 dst, here, there, width = target
                 data += bytes([flags | (width - 1) << 2, end, dst, here, there])
-    bank = rom.banks[TABLE_BANK]
+    bank = rom.banks[bank_nr]
     table = pointers + data
     assert len(table) <= TABLE_SIZE, "Overworld shuffle: table too big (%d bytes)" % len(table)
-    assert not any(bank[TABLE_START:TABLE_START + TABLE_SIZE]), "Bank $37 ab $6000 ist nicht mehr frei"
+    assert not any(bank[TABLE_START:TABLE_START + TABLE_SIZE]), "Bank $%02X ab $6000 ist nicht mehr frei" % bank_nr
     bank[TABLE_START:TABLE_START + len(table)] = table
 
     # RoomTransitionPrepareHandler: "ld hl, OverworldRoomIncrement / add hl, bc / ld a, [hl] / ld hl, hMapRoom", danach "add [hl] / ld [hl], a"
@@ -110,8 +122,9 @@ def apply(rom, layout):
     rom.patch(0x21, 0x131E, "0606214353", ASM("ret"), fill_nop=True)   # OverworldBGPaletteTransitionData
 
     # Kante in der untersten Reihe: nicht hinunterspringen, wenn der Rand dort gesperrt ist (Grid), 02:71B5 "call func_002_6EA9"
-    rom.patch(0x02, 0x31B5, "CDA96E", ASM("call $7D00"))
-    rom.patch(0x02, 0x3D00, "00" * 0x28, ASM("""
+    # Platz: ab $7D00 liegt Keyhole sanity (locations/keyhole.py), ab $7D80 die Nightmare-Tür (doorshuffle/bossdoor.py)
+    rom.patch(0x02, 0x31B5, "CDA96E", ASM("call $7D10"))
+    rom.patch(0x02, 0x3D10, "00" * 0x28, ASM("""
         ld   a, [$DBA5]     ; wIsIndoor
         and  a
         jr   nz, jump
@@ -134,13 +147,13 @@ def apply(rom, layout):
         jp   $7277          ; ApplyCollisionWithSolid
     jump:
         jp   $6EA9
-    """, 0x7D00), fill_nop=True)
+    """, 0x7D10), fill_nop=True)
 
     if layout.grid:
         place = bytearray(0x100)
         for field, room in enumerate(layout.grid):
             place[room] = field
-        assert not any(bank[GRID_ROOMS:GRID_ROOMS + 0x201]), "Bank $37 ab $7C00 ist nicht mehr frei"
+        assert not any(bank[GRID_ROOMS:GRID_ROOMS + 0x201]), "Bank $%02X ab $7C00 ist nicht mehr frei" % bank_nr
         bank[GRID_ROOMS:GRID_ROOMS + 0x201] = bytes(layout.grid) + place + b"\x01"
 
     import patches.dungeonGfx
@@ -218,7 +231,7 @@ def read_layout(rom):
     from overworldshuffle import OverworldLayout
     if bytes(rom.banks[0x02][0x3A84:0x3A87]) != b"\x3E\x25\xCF":
         return None
-    bank = rom.banks[TABLE_BANK]
+    bank = rom.banks[TABLE_BANK_DOORS if is_expanded(rom) else TABLE_BANK]
     grid = list(bank[GRID_ROOMS:GRID_ROOMS + 0x100]) if bank[GRID_ROOMS + 0x200] == 1 else None
     mixed = [bool(usable(c) if grid else c[10]) for c in CONNECTIONS]
     arrivals = {(c[4], OPPOSITE[c[1]], c[7][0]): j for j, c in enumerate(CONNECTIONS) if mixed[j]}

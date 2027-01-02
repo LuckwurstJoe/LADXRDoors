@@ -158,8 +158,8 @@ def generate(rnd):
     raise LayoutError("Overworld shuffle: %d parts of the overworld stay disconnected" % missing)
 
 
-def _unreachable_checks(settings, world_setup):
-    """Checks, die selbst mit allen Items nicht erreichbar sind"""
+def _explore(settings, world_setup):
+    """Logik mit allen Items des Seeds ablaufen: (Logik, erreichbare Orte)"""
     import logic.main
     import explorer
     import itempool
@@ -172,16 +172,26 @@ def _unreachable_checks(settings, world_setup):
     for item, count in itempool.ItemPool(log, settings, random.Random(0), False).toDict().items():
         e.addItem(item, count)
     e.visit(log.start)
-    found = set(e.getAccessableLocations())
+    return log, set(e.getAccessableLocations())
+
+
+def _unreachable_checks(settings, world_setup):
+    """Checks, die selbst mit allen Items nicht erreichbar sind"""
+    log, found = _explore(settings, world_setup)
     # Ganz abgetrennte Checks stehen nicht in den Listen (sie werden vom Start aus gesammelt): mit der Oberwelt des Originals vergleichen
     layout, world_setup.overworld_layout = world_setup.overworld_layout, None
-    expected = sorted(ii.nameId for ii in logic.main.Logic(settings, world_setup=world_setup).iteminfo_list)
+    original, original_found = _explore(settings, world_setup)
     world_setup.overworld_layout = layout
+    expected = sorted(ii.nameId for ii in original.iteminfo_list)
     for ii in log.iteminfo_list:
         if ii.nameId in expected:
             expected.remove(ii.nameId)
-    return expected + [ii.nameId for ii in log.iteminfo_list if ii.location not in found] \
-        + [loc.friendlyName() for loc in log.location_list if loc not in found]   # verlangt die Item-Verteilung auch
+    # Ereignisse, die auch im Original nie gehen, zählen nicht: Ohne Bumerang im Seed (Boomerang trade "Normal") ist das ein Schalter in D7
+    never = [loc for loc in original.location_list if loc not in original_found and loc.items and all(len(ii.OPTIONS) == 1 for ii in loc.items)]
+    never_ids = {ii.nameId for loc in never for ii in loc.items}
+    never_names = {loc.friendlyName() for loc in never}
+    return expected + [ii.nameId for ii in log.iteminfo_list if ii.location not in found and ii.nameId not in never_ids] \
+        + [loc.friendlyName() for loc in log.location_list if loc not in found and loc.friendlyName() not in never_names]   # verlangt die Item-Verteilung auch
 
 
 def generate_solvable(rnd, settings, world_setup):

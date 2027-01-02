@@ -57,9 +57,10 @@ class SpoilerLog:
         # Nur die fertige ROM vorhanden (--test, --dump) und Räume verschoben: Die Anordnung ist nicht lesbar,
         # eine Prüfung würde fälschlich "Logic failure" melden. Begründung bei doorshuffle.spoiler.rooms_moved()
         self.notChecked = None
-        if not door_layouts and world_setup.overworld_layout is None and doorshuffle.spoiler.rooms_moved(rom):
+        if not door_layouts and doorshuffle.spoiler.rooms_moved(rom):
             self.notChecked = "Door Shuffle Full/Grouped moves the dungeon rooms, and their layout cannot be read back from a finished ROM."
-        if not door_layouts and world_setup.overworld_layout is None:   # beide Tabellen liegen am selben Platz
+        # Nur Overworld Shuffle: in Bank $37 liegt dann dessen Tabelle, nicht die vom Door Shuffle
+        if not door_layouts and (world_setup.overworld_layout is None or patches.overworldShuffle.is_expanded(rom)):
             try:
                 door_layouts = doorshuffle.spoiler.read_from_rom(rom)
             except Exception:

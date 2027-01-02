@@ -34,7 +34,7 @@ With *Overworld shuffle*, the screen edges of the overworld lead to other screen
 
 Some places stay in one piece, only the ways in and out of them are shuffled: Kanalet Castle with its walls and moat, the signpost maze, the pothole maze near Richard's Villa and the roof of Turtle Rock. With Grid, the raft ride with the river and the raft shop, and the waterfall above Angler's Tunnel do so as well. The raft ride, the sea around the island and jumps down a ledge at the edge of the screen stay as they are. With Grid, jumps down a ledge at the bottom edge are closed. Screen edges that only the flying rooster could reach are closed.
 
-The logic knows every screen by itself: bushes, rocks, water, pits, enemies and statues in the way. One pit in a row needs the feather, two or three need feather and boots. With hard, glitched and hell logic, the tricks are only expected inside caves and dungeons. It does not work together with door shuffle yet.
+The logic knows every screen by itself: bushes, rocks, water, pits, enemies and statues in the way. One pit in a row needs the feather, two or three need feather and boots. With hard, glitched and hell logic, the tricks are only expected inside caves and dungeons. It also works together with door shuffle. The ROM then grows from 1 MB to 2 MB, because both need a lot of room for their tables.
 
 ### What the door shuffle takes care of
 

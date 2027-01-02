@@ -90,6 +90,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
 
     assembler.const("HARD_MODE", 1 if settings.hardmode != "none" else 0)
     assembler.const("DUNGEON_CHAIN", 1 if settings.overworld == 'dungeonchain' else 0)
+    assembler.const("OVERWORLD_SHUFFLE_BANK", patches.overworldShuffle.table_bank(logic.world_setup))
     assembler.const("ITEM_DIALOGS", 1 if settings.textmode != 'notextbox' else 0)
     assembler.const("KEYSANITY_KEYS", 1 if settings.dungeon_keys == 'keysanity' else 0)
     assembler.const("KEYSANITY_NIGHTMARE_KEYS", 1 if settings.nightmare_keys == 'keysanity' else 0)
@@ -142,7 +143,7 @@ def generateRom(args, settings, seed, logic, *, rnd=None):
             print(f"Door shuffle D{nr}:")
             print(lay.text())
     if logic.world_setup.overworld_layout is not None:
-        patches.overworldShuffle.apply(rom, logic.world_setup.overworld_layout)
+        patches.overworldShuffle.apply(rom, logic.world_setup.overworld_layout, patches.overworldShuffle.table_bank(logic.world_setup))
         patches.overworld.patchOverworldTilesets(rom)   # Kachelsatz je Raum statt je 2x2 Räume
     if not settings.rooster:
         patches.maptweaks.tweakMap(rom)

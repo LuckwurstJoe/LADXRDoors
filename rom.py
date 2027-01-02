@@ -9,6 +9,15 @@ class ROM:
         self.banks = []
         for n in range(0x40):
             self.banks.append(bytearray(filestream.read(0x4000)))
+        if self.banks[0][0x148] == 0x06:   # saved with expand()
+            for n in range(0x40):
+                self.banks.append(bytearray(filestream.read(0x4000)))
+
+    def expand(self):
+        """Double the rom size from 1MB to 2MB. The new banks $40-$7F are empty, the MBC5 of the game supports them as they are."""
+        if len(self.banks) == 0x40:
+            self.banks += [bytearray(0x4000) for n in range(0x40)]
+            self.banks[0][0x148] = 0x06
 
     def patch(self, bank_nr, addr, old, new, *, fill_nop=False):
         new = h2b(new)

@@ -202,7 +202,7 @@ If random start location and/or dungeon shuffle is enabled, then these will be s
                 description="""Experimental: the screen edges of the overworld lead to other screens. The way back leads to where you came from.
 [Wild] Every exit leads to a random screen.
 [Grid] The screens are arranged anew on a 16x16 map, so right is still right. Exits without a counterpart on the next screen are closed, and so is the border of the map. Takes longer to generate.
-Kanalet Castle, the signpost maze, the pothole maze and the raft ride stay in one piece. Does not work together with door shuffle yet.
+Kanalet Castle, the signpost maze, the pothole maze and the raft ride stay in one piece. Together with door shuffle the ROM grows to 2 MB.
 With hard, glitched and hell logic, the tricks are only expected inside caves and dungeons, not on the overworld."""),
             # Short string: other tools (Magpie) skip a setting they do not know, but then read the letters of its value as settings
             # ("_m" + "l" was "Health mode: Low max" there). So settings that only exist in this fork use digits for their values.
@@ -462,8 +462,8 @@ Turns all the phone booths into extra shops, and lowers the prices, and allows b
         if self.doorshuffle != "none" and self.overworld not in ("normal", "dungeondive"):
             print("Warning: Door shuffle only works with the normal overworld or dungeon dive (setting adjusted automatically)")
             self.doorshuffle = "none"
-        if self.overworldshuffle != "none" and (self.overworld not in ("normal", "nodungeons") or self.doorshuffle != "none"):
-            print("Warning: Overworld shuffle only works with the normal overworld and without door shuffle (setting adjusted automatically)")
+        if self.overworldshuffle != "none" and self.overworld not in ("normal", "nodungeons"):
+            print("Warning: Overworld shuffle only works with the normal overworld (setting adjusted automatically)")
             self.overworldshuffle = "none"
         if self.hpmode == '5hit':
             req("heartpiece", True, "5hit removes heart pieces")

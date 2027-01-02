@@ -1,5 +1,5 @@
 ; Overworld Shuffle: Ein Bildschirmrand der Oberwelt führt zu einem frei wählbaren Bildschirm.
-; Tabelle in Bank $37 (patches/overworldShuffle.py): ab $6000 je Raum ein Zeiger (0 = alles wie im Original), dahinter Einträge zu 5 Bytes:
+; Tabelle in Bank $37, zusammen mit Door Shuffle in Bank $40 (patches/overworldShuffle.py): ab $6000 je Raum ein Zeiger (0 = alles wie im Original), dahinter Einträge zu 5 Bytes:
 ;   +0 Bit 7 letzter Eintrag des Raums, Bit 6 dieser Abschnitt bleibt wie im Original (+2 = 1: gesperrt),
 ;      Bit 2-5 Breite des Zieldurchgangs in Kacheln - 1, Bit 0-1 Richtung (0 rechts, 1 links, 2 hoch, 3 runter)
 ;   +1 Ende des Abschnitts (exklusiv, Links Koordinate quer zur Laufrichtung), die Einträge sind danach sortiert
@@ -70,7 +70,7 @@ OverworldShuffleTransition:
         ret
 
 OverworldShuffleNext:
-        ld   a, $37
+        ld   a, OVERWORLD_SHUFFLE_BANK
         rst  $28
         inc  hl
         ret
@@ -171,7 +171,7 @@ OverworldGridLookup:
         add  a, b
         ld   h, a
         ld   l, c
-        ld   a, $37
+        ld   a, OVERWORLD_SHUFFLE_BANK
         rst  $28
         ld   [$DD94], a
         ret

@@ -110,4 +110,4 @@ Inherited from LADXR:
 
 ## AI disclaimer
 
-The door shuffle code in this branch (room data, layout generation, logic, ROM patches) and the door tracker were written with the help of an AI assistant (Claude by Anthropic). The results were tested by playing generated seeds, but there may still be bugs. If you find a problem, please open an issue with the seed and the room number.
+The door and overworld shuffle code in this branch (room data, layout generation, logic, ROM patches) and the door tracker were written with the help of an AI assistant (Claude by Anthropic). The results were tested by playing generated seeds, but there may still be bugs. If you find a problem, please open an issue with the seed and the room number.
